@@ -23,6 +23,7 @@ import com.prabhakar.gateway.lb.LoadBalancerManager;
 import com.prabhakar.gateway.lb.LoadBalancingAlgorithm;
 import com.prabhakar.gateway.lb.RoundRobinLoadBalancer;
 import com.prabhakar.gateway.lb.WeightedRoundRobinLoadBalancer;
+import com.prabhakar.gateway.metrics.MetricsRegistry;
 import com.prabhakar.gateway.ratelimit.RateLimitManager;
 import com.prabhakar.gateway.ratelimit.RateLimitSettings;
 import com.prabhakar.gateway.resilience.CircuitBreakerSettings;
@@ -68,6 +69,11 @@ public class GatewayConfig {
         BackendRegistry registry = new BackendRegistry(timeSource, settings);
         props.backends().forEach(b -> registry.add(b.url(), b.weight()));
         return registry;
+    }
+
+    @Bean
+    public MetricsRegistry metricsRegistry(TimeSource timeSource) {
+        return new MetricsRegistry(timeSource);
     }
 
     @Bean

@@ -495,4 +495,80 @@ Running the real stack with `/api/fail?rate=0.5` showed that retries multiply th
 - Timeouts are retried like other failures, so a slow backend can triple the latency (3 × request timeout) for a GET.
 - No per-route breaker, only per backend.
 
+## Step 6 — Metrics + Admin API
+
+**Branch:** `step-6-metrics-admin` (created from step 5)
+
+### What was built
+
+```text
+metrics/LatencyHistogram     fixed buckets of LongAdder; p50/p95/p99 from bucket counts
+metrics/RecentRate           requests/second over the last 10 seconds (slot-per-second ring)
+metrics/MetricsRegistry      total, status-code counts, 429 count, histogram, rate, uptime
+metrics/MetricsSnapshot      read-only view for JSON
+metrics/MetricsFilter        servlet filter around /api/**: measures latency + final status (order +10, before rate limiter)
+admin/AdminKeyFilter         X-Admin-Key check for /admin/** (constant-time compare; empty key = API disabled)
+admin/AdminController        GET/POST/DELETE backends, GET metrics, GET config, PUT lb, PUT ratelimit
+admin/AdminExceptionHandler  bad input -> 400 JSON (scoped to AdminController only)
+admin/AdminDtos              request/response records
+config                       gateway.admin.api-key (dev default "dev-admin-key")
+```
+
+### Design choices and reasoning
+
+**Latency histogram instead of a ring buffer (the choice asked for in the spec)**
+Counting requests per fixed latency bucket (<=1 ms, 2, 5, 10, 25, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 2000, 5000, 10000, overflow) means recording is one `LongAdder.increment()` (lock-free, constant time), memory is fixed forever, and reading a percentile never sorts or blocks writers. The price is precision: a reported p99 is the *upper bound of the bucket* ("99% of requests took at most 100 ms"). A ring buffer of the last N latencies is exact, but needs a lock (or careful atomics) to write, a sort to read, and only covers the latest N requests. The load tester (step 7) measures exact latencies client-side, so the server histogram only needs to be a cheap gauge. Overflow bucket reports the largest bound ("at least this slow"). Documented in the class comment.
+
+**Percentile maths**
+`rank = ceil(p/100 * total)`; walk the buckets accumulating counts until `seen >= rank`; return that bucket's upper bound. Counters are read once while writers continue, so a read is a close approximation (fine for monitoring).
+
+**Requests per second over 10 s: slot-per-second ring (`RecentRate`)**
+Ten slots, `slot = epochSecond % 10`, each remembering which second it holds. The first writer in a new second wins a CAS and clears the slot; everyone then increments. No thread, no lock. Known tiny error: an increment landing between the CAS and the clear can be lost, and the current (partial) second is included in the average, so it slightly under-reports while traffic is ramping. Documented: it is a gauge.
+
+**Where metrics are recorded: a servlet filter, not inside `ProxyService`**
+A filter wrapping `/api/**` sees *every* outcome: normal answers, 429s from the rate limiter, gateway errors (502/503/504) and unhandled exceptions (counted as 500 through `try/finally`). Putting it before the rate limiter (`@Order` +10 vs +20) is what makes 429s countable. Latency uses the injected `TimeSource.nanoTime()`.
+
+**Per-backend stats are not duplicated in the registry**
+Each `Backend` already owns its counters (`LongAdder` requests/failures, `AtomicInteger` active connections) and exposes its states, so `/admin/metrics` just reads them. One source of truth.
+
+**Admin security**
+- Static key from config in `X-Admin-Key`. The check uses `MessageDigest.isEqual` (constant time) so response time does not leak how many leading characters were right (`String.equals` stops at the first difference).
+- 401 if missing/wrong. **Empty configured key = admin API disabled (403)**: fail closed instead of silently open when someone forgets to configure it.
+- Dev default `dev-admin-key` is in `application.yml` with a loud comment; override it with `GATEWAY_ADMIN_APIKEY` anywhere real. A static key over plain HTTP can be sniffed, so production also needs a network restriction (security group) and ideally TLS.
+- The filter runs before rate limiting and only for `/admin/**`; admin is not rate limited (an operator must be able to act during an overload).
+
+**Runtime changes are one volatile swap each**
+- `PUT /admin/lb` → `LoadBalancerManager.switchTo` (volatile write).
+- `PUT /admin/ratelimit` → `RateLimitManager.reconfigure` builds and validates a NEW limiter first, then publishes it; an invalid request (e.g. capacity 0) throws and leaves the old limiter untouched. Fields are optional; missing ones keep their current value. Counters reset on change (documented, simple).
+- `POST /admin/backends` → `BackendRegistry.add` (validation lives there). `DELETE` removes it; in-flight requests on that backend finish normally.
+
+**Controller stays thin**
+Only maps HTTP to the existing managers and DTO records. Validation errors are `IllegalArgumentException` from the domain classes, mapped to 400 by an advice scoped to `AdminController` (so it cannot change the behaviour of the proxy). Unknown enum values and bad JSON give 400 too (`HttpMessageNotReadableException`).
+
+**Spring Boot 4 note:** JSON uses Jackson 3 automatically; records (even package-private ones in `AdminDtos`) serialise and deserialise with no extra configuration or Jackson imports.
+
+### Tests
+
+| Test | What it proves |
+| --- | --- |
+| `LatencyHistogramTest` (6) | empty = 0, percentiles are bucket bounds, boundary value, overflow bucket, sub-ms values, **100 threads x 1000 records lose nothing** |
+| `MetricsRegistryTest` (5, fake clock) | totals, status codes, 429 count, percentiles, req/s average over 10 s, old traffic leaves the window, uptime |
+| `AdminApiIntegrationTest` (8, real HTTP) | 401 without/with wrong key (also a near-miss key), proxy needs no admin key, backend listing fields, add+remove at runtime (404 on second delete), invalid input = 400, LB switch + invalid algorithm ignored, rate limit PUT takes effect (3rd request 429) and invalid PUT is ignored, metrics count 429s / totals / percentiles / per-backend stats |
+| `AdminDisabledIntegrationTest` | empty key = 403 for everyone |
+
+Sample of real output from a local run (30 requests through 3 demo backends; values are whatever that run produced, not a benchmark):
+
+```json
+{"gateway":{"uptimeSeconds":9,"totalRequests":30,"requestsPerSecond":3.0,"statusCodes":{"200":30},"rateLimited":0,
+ "latencyMs":{"count":30,"p50":25,"p95":50,"p99":200}},
+ "backends":[{"id":"backend-1","url":"http://localhost:8081","weight":1,"health":"HEALTHY","ejected":false,"circuit":"CLOSED",
+   "available":true,"activeConnections":0,"totalRequests":10,"totalFailures":0,"consecutiveFailures":0}, ...]}
+```
+
+### Known limitations
+
+- Changes made through the admin API are in memory only; they are lost on restart (config file is the source at startup).
+- Metrics are process-local and not exported to Prometheus; no per-route breakdown.
+- Admin auth is a single shared key (no users, roles or key rotation).
+
 <!-- APPEND-NEXT-STEP -->

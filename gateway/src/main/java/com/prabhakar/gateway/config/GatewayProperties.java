@@ -22,6 +22,7 @@ public record GatewayProperties(
         @DefaultValue RateLimit rateLimit,
         @DefaultValue Health health,
         @DefaultValue Resilience resilience,
+        @DefaultValue Admin admin,
         List<BackendEntry> backends) {
 
     public GatewayProperties {
@@ -87,6 +88,10 @@ public record GatewayProperties(
                 @DefaultValue("2.0") double multiplier,
                 @DefaultValue("1s") Duration maxBackoff) {
         }
+    }
+
+    /** Empty key = admin API disabled (every /admin request gets 403). */
+    public record Admin(@DefaultValue("") String apiKey) {
     }
 
     public record BackendEntry(String url, @DefaultValue("1") int weight) {

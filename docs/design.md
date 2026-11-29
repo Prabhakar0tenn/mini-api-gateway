@@ -9,7 +9,7 @@ GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every ste
 | Weighted RR, Least Connections, Consistent Hash | 3 | done |
 | Health checks (active + passive) | 4 | done |
 | Circuit breaker + retry | 5 | done |
-| Metrics + admin API | 6 | planned |
+| Metrics + admin API | 6 | done |
 | Load tester | 7 | planned |
 | Sliding window limiter | 8 | planned |
 
@@ -490,6 +490,87 @@ flowchart TD
     R -- yes --> W[sleep random 0..backoff limit] --> C
     LAST{last outcome} -->|IO error or timeout| E5([502 / 504])
     LAST -->|5xx answer| PASS([pass backend 5xx through])
+```
+
+## 3f. LLD — metrics and admin (step 6)
+
+```mermaid
+classDiagram
+    class MetricsFilter {
+        <<OncePerRequestFilter order +10>>
+        #doFilterInternal()
+    }
+    class MetricsRegistry {
+        -LongAdder totalRequests
+        -ConcurrentHashMap statusCounts
+        -LatencyHistogram latency
+        -RecentRate recentRate
+        +recordRequest(status, latencyNanos)
+        +snapshot() MetricsSnapshot
+    }
+    class LatencyHistogram {
+        -LongAdder[] buckets
+        +record(latencyNanos)
+        +percentileMs(p) long
+    }
+    class RecentRate {
+        -AtomicLongArray slotSecond
+        -AtomicLongArray slotCount
+        +record(epochSecond)
+        +perSecond(now) double
+    }
+    class MetricsSnapshot {
+        <<record>>
+    }
+    class AdminKeyFilter {
+        <<OncePerRequestFilter order +5>>
+        -byte[] expectedKey
+    }
+    class AdminController {
+        +metrics()
+        +backends()
+        +addBackend()
+        +removeBackend()
+        +config()
+        +switchLoadBalancer()
+        +updateRateLimit()
+    }
+    class AdminExceptionHandler
+    MetricsFilter --> MetricsRegistry
+    MetricsRegistry --> LatencyHistogram
+    MetricsRegistry --> RecentRate
+    MetricsRegistry ..> MetricsSnapshot
+    AdminController --> MetricsRegistry
+    AdminController --> BackendRegistry
+    AdminController --> LoadBalancerManager
+    AdminController --> RateLimitManager
+    AdminExceptionHandler ..> AdminController : handles errors of
+    AdminKeyFilter ..> AdminController : guards
+```
+
+### Filter chain (outermost first)
+
+```mermaid
+flowchart LR
+    R([HTTP request]) --> A{path?}
+    A -- /admin/** --> AK[AdminKeyFilter<br/>401 / 403 or continue] --> AC[AdminController]
+    A -- /api/** --> MF[MetricsFilter<br/>start timer] --> RF[RateLimitFilter<br/>429 or continue] --> PC[ProxyController]
+    PC -. response .-> MF
+    RF -. 429 response .-> MF
+    MF -- record status + latency --> M[(MetricsRegistry)]
+```
+
+### Latency histogram
+
+```mermaid
+flowchart LR
+    L([latency 37 ms]) --> F[find first bound >= 37]
+    F --> B[(bucket 50 ms<br/>LongAdder.increment)]
+    subgraph Buckets
+        b1[1] --- b2[2] --- b3[5] --- b4[10] --- b5[25] --- B --- b7[75] --- b8[100] --- b9[...] --- bo[overflow]
+    end
+    P([p99?]) --> W[walk buckets adding counts<br/>until count >= ceil 0.99 x total]
+    W --> U[return that bucket's upper bound]
 ```
 
 ## 4. Request flow (steps 1 and 2)

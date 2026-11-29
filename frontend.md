@@ -135,6 +135,53 @@ New response header on proxied answers: `X-Gateway-Attempts: 2` (how many tries 
 curl.exe -i "http://localhost:8080/api/hello"      # look at X-Gateway-Attempts
 ```
 
+## Step 6 contract: admin API (`/admin/**`)
+
+Every call needs the header `X-Admin-Key: <gateway.admin.api-key>` (dev default `dev-admin-key`; **change it**; env var `GATEWAY_ADMIN_APIKEY`).
+Missing/wrong key → `401`. Empty configured key → admin API disabled → `403`. Responses are JSON. Bad input → `400 {"status":400,"error":"..."}`.
+
+| Method + path | Body | Result |
+| --- | --- | --- |
+| `GET /admin/metrics` | – | gateway totals + per-backend stats (below) |
+| `GET /admin/backends` | – | list: id, url, weight, health, ejected, circuit, available, activeConnections, totalRequests, totalFailures, consecutiveFailures |
+| `POST /admin/backends` | `{"url":"http://host:8084","weight":2}` (`weight` optional, default 1) | `201` + the new backend; `400` for bad url/weight |
+| `DELETE /admin/backends/{id}` | – | `204`, or `404` if unknown |
+| `GET /admin/config` | – | active load balancer + rate limit settings |
+| `PUT /admin/lb` | `{"algorithm":"CONSISTENT_HASH"}` | switches algorithm immediately. Values: `ROUND_ROBIN`, `WEIGHTED_ROUND_ROBIN`, `LEAST_CONNECTIONS`, `CONSISTENT_HASH` |
+| `PUT /admin/ratelimit` | `{"capacity":50,"refillPerSecond":20}` (all fields optional) | applies immediately; counters reset; invalid values → 400, old limits stay |
+
+`GET /admin/metrics` shape:
+
+```json
+{
+  "gateway": {
+    "uptimeSeconds": 9, "totalRequests": 30, "requestsPerSecond": 3.0,
+    "statusCodes": {"200": 28, "429": 2}, "rateLimited": 2,
+    "latencyMs": {"count": 30, "p50": 25, "p95": 50, "p99": 200}
+  },
+  "backends": [ {"id":"backend-1","url":"http://localhost:8081","weight":1,"health":"HEALTHY","ejected":false,
+                 "circuit":"CLOSED","available":true,"activeConnections":0,"totalRequests":10,"totalFailures":0,"consecutiveFailures":0} ]
+}
+```
+
+- `requestsPerSecond`: average over the last 10 s. `statusCodes`/`totalRequests`/latency cover `/api/**` traffic only (including 429s and gateway errors).
+- `p50/p95/p99` are **upper bounds of histogram buckets** in ms ("at most this many ms"), not exact values.
+- `circuit`: `CLOSED`, `OPEN` or `HALF_OPEN`. `available` = what the load balancer sees (healthy, not ejected, circuit allows traffic).
+
+PowerShell examples (single quotes around JSON, escaped double quotes for `curl.exe`):
+
+```powershell
+$h = @("-H","X-Admin-Key: dev-admin-key","-H","Content-Type: application/json")
+curl.exe -s @h http://localhost:8080/admin/metrics
+curl.exe -s @h http://localhost:8080/admin/backends
+curl.exe -s @h -X POST -d '{\"url\":\"http://localhost:8084\",\"weight\":2}' http://localhost:8080/admin/backends
+curl.exe -s @h -X DELETE http://localhost:8080/admin/backends/backend-4
+curl.exe -s @h -X PUT -d '{\"algorithm\":\"LEAST_CONNECTIONS\"}' http://localhost:8080/admin/lb
+curl.exe -s @h -X PUT -d '{\"capacity\":5,\"refillPerSecond\":1}' http://localhost:8080/admin/ratelimit
+```
+
+The admin API is not rate limited. Do not expose it publicly: restrict the port/path with a security group and use TLS in front (see deployment notes in step 9).
+
 ## Demo backend contract (direct, ports 8081-8083)
 
 | Endpoint | Behaviour |
@@ -151,6 +198,7 @@ Start an instance: `java -jar demo-backend\target\demo-backend-0.0.1-SNAPSHOT.ja
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `gateway.admin.api-key` | dev-admin-key | value required in `X-Admin-Key`; empty disables the admin API |
 | `gateway.proxy.connect-timeout` | 2s | TCP connect timeout to backend |
 | `gateway.proxy.request-timeout` | 10s | whole request timeout |
 | `gateway.proxy.max-request-body` | 1MB | larger → 413 |

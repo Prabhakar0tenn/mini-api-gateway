@@ -9,6 +9,10 @@ spring:
       enabled: true   # each request runs on a cheap virtual thread, so blocking calls to backends are fine
 
 gateway:
+  admin:
+    # Sent by operators in the X-Admin-Key header. DEV DEFAULT: override it (env var GATEWAY_ADMIN_APIKEY)
+    # anywhere that is not your own laptop. An empty value disables the admin API.
+    api-key: dev-admin-key
   proxy:
     connect-timeout: 2s
     request-timeout: 10s

@@ -547,7 +547,71 @@ A: Whatever the last attempt produced: a backend 5xx unchanged, or 502/504 for n
 A: Per-attempt counters on `Backend` (requests, failures) and the `X-Gateway-Attempts` header; step 6 adds aggregate metrics.
 
 ## 10. Packages `metrics` and `admin` (step 6)
-*(filled in step 6)*
+
+### Metrics
+**Q: Why a fixed-bucket histogram and not a ring buffer of latencies? (spec asked to justify)**
+A: Histogram: recording is a lock-free `LongAdder.increment()`, memory is constant, reading a percentile just walks ~18 counters, never sorts and never blocks writers; it covers ALL requests since start. Ring buffer: exact but needs a lock/CAS on the write path, a copy+sort on every read, and only represents the last N requests. Downside of the histogram: precision is limited to bucket width, so p99 is an upper bound. For exact numbers I use the load tester.
+
+**Q: How do you compute a percentile from buckets?**
+A: `rank = ceil(p/100 × total)`. Add bucket counts in order until the running total reaches the rank; the answer is that bucket's upper bound.
+
+**Q: What are the choosing criteria for bucket boundaries?**
+A: Roughly logarithmic: fine resolution where most API latencies live (1-100 ms) and coarse for slow outliers (up to 10 s). More buckets = better accuracy, more memory and more work per read. The overflow bucket catches the rest.
+
+**Q: `LongAdder` vs `AtomicLong` vs `synchronized` counter?**
+A: Many request threads increment constantly, a reader asks rarely. `LongAdder` stripes updates over cells to avoid CAS contention and sums on read. `AtomicLong` is fine at low contention. `synchronized` would serialise all requests on a metric.
+
+**Q: How do you compute requests per second for the last 10 s without a background thread?**
+A: Ten slots indexed by `epochSecond % 10`; each slot stores which second it holds. The first writer in a new second wins a CAS and clears the slot. The reader sums slots whose second is within the last 10 and divides by 10. Tiny loss possible when an increment races with the reset; fine for a gauge.
+
+**Q: Why record metrics in a servlet filter and not in `ProxyService`?**
+A: The filter sees every outcome of `/api/**` including 429s from the rate limiter, gateway errors, and exceptions. It must run before the rate limiter, which the filter order guarantees.
+
+**Q: How do you count an exception that escapes?**
+A: `try/finally` with status defaulting to 500; only a normal return replaces it with `response.getStatus()`.
+
+**Q: Why not use Micrometer/Prometheus?**
+A: The project goal is from-scratch implementation. In production I would export these counters via Micrometer so Prometheus/Grafana can scrape and alert.
+
+**Q: What does `TreeMap` do in `snapshot()`?**
+A: Keeps status codes sorted so the JSON is stable and readable.
+
+**Q: What are the limits of these metrics?**
+A: Process-local, no per-route/per-client breakdown, no histogram of backend latency, values reset on restart, percentiles are bucket bounds.
+
+### Admin API
+**Q: How is the admin API secured? Weaknesses?**
+A: A static key in `X-Admin-Key` compared in constant time (`MessageDigest.isEqual`) so timing does not leak the key; empty key disables the API (fail closed). Weaknesses: single shared secret, no rotation/roles/audit, sniffable over plain HTTP. Production: TLS, private network or security-group restriction, per-user auth (e.g. JWT/mTLS) and audit logs.
+
+**Q: What is a timing attack here?**
+A: `String.equals` returns at the first mismatching character, so response time reveals how many leading characters of a guess are right; an attacker could recover the key one character at a time. Constant-time comparison removes the signal.
+
+**Q: Why is the admin filter separate from the controller?**
+A: Authentication is a cross-cutting concern; the filter rejects before any controller/serialization work and the controller stays free of security code.
+
+**Q: How does `PUT /admin/ratelimit` apply new limits safely?**
+A: `RateLimitManager.reconfigure` builds the new limiter first (constructors validate), then publishes it with one volatile write. If validation fails an exception is thrown and the old limiter stays active. Requests in flight finish with the old one.
+
+**Q: What happens to counters when limits change?**
+A: They reset (new limiter instance). Simpler than migrating state; acceptable for an admin action.
+
+**Q: How does switching the load balancer at runtime stay safe?**
+A: `LoadBalancerManager.active` is volatile; each request reads it once. Requests already past `choose` finish with the old strategy.
+
+**Q: What happens to requests in flight when a backend is deleted?**
+A: They hold a reference to the `Backend` object and finish normally; the registry just stops offering it to new requests. The consistent-hash ring rebuilds because `registry.all()` returns a new list.
+
+**Q: Why do bad inputs return 400 through an advice scoped to `AdminController`?**
+A: Validation lives in domain classes (`IllegalArgumentException`); scoping prevents the handler from changing error behaviour of the proxy path. A global handler would also catch exceptions from other controllers.
+
+**Q: Why DTO records instead of exposing `Backend` directly?**
+A: `Backend` contains atomics, a circuit breaker and internal state; a DTO defines the public JSON contract and is immutable. Changing internals does not break clients.
+
+**Q: Is it OK that admin changes are not persisted?**
+A: For this scope yes (config file is the source of truth at startup). A real system persists dynamic config (DB/Consul/etcd) and propagates it to all instances.
+
+**Q: Why is the admin API not rate limited?**
+A: An operator must be able to act during overload. It is protected by the key instead.
 
 ---
 
