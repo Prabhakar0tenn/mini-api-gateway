@@ -1,0 +1,24 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway
+  threads:
+    virtual:
+      enabled: true   # each request runs on a cheap virtual thread, so blocking calls to backends are fine
+
+gateway:
+  proxy:
+    connect-timeout: 2s
+    request-timeout: 10s
+    max-request-body: 1MB
+  load-balancing:
+    algorithm: ROUND_ROBIN
+  backends:
+    - url: http://localhost:8081
+      weight: 1
+    - url: http://localhost:8082
+      weight: 1
+    - url: http://localhost:8083
+      weight: 1

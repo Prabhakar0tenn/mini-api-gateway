@@ -1,0 +1,39 @@
+package com.prabhakar.gateway.config;
+
+import java.time.Duration;
+import java.util.List;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.util.unit.DataSize;
+
+import com.prabhakar.gateway.lb.LoadBalancingAlgorithm;
+
+/**
+ * All gateway settings, bound from the "gateway.*" keys in application.yml.
+ * Records are immutable, so config can never change under our feet while requests are running.
+ * (Settings that must change at runtime, like the LB algorithm, live in separate holder objects.)
+ */
+@ConfigurationProperties(prefix = "gateway")
+public record GatewayProperties(
+        @DefaultValue Proxy proxy,
+        @DefaultValue LoadBalancing loadBalancing,
+        List<BackendEntry> backends) {
+
+    public GatewayProperties {
+        // Never hand out a null / mutable list.
+        backends = backends == null ? List.of() : List.copyOf(backends);
+    }
+
+    public record Proxy(
+            @DefaultValue("2s") Duration connectTimeout,
+            @DefaultValue("10s") Duration requestTimeout,
+            @DefaultValue("1MB") DataSize maxRequestBody) {
+    }
+
+    public record LoadBalancing(@DefaultValue("ROUND_ROBIN") LoadBalancingAlgorithm algorithm) {
+    }
+
+    public record BackendEntry(String url, @DefaultValue("1") int weight) {
+    }
+}

@@ -1,0 +1,142 @@
+# backend.md — build log, design choices and the WHY
+
+This file is the running diary of the backend. Every step adds a section. If an interviewer asks
+"why did you do X?", the answer should be written down here.
+
+**Stack:** Java 21 · Spring Boot 4.2.0 (Spring Framework 7, Tomcat 11, Jakarta Servlet 6.1) · Maven multi-module · JUnit 5 + AssertJ.
+**Rule:** no Spring Cloud Gateway / Resilience4j / Bucket4j / Redis / DB. Everything is hand-written and in memory.
+
+## Global decisions (apply to every step)
+
+| # | Decision | Why |
+| --- | --- | --- |
+| G1 | **Spring MVC + virtual threads** (`spring.threads.virtual.enabled=true`) instead of WebFlux | A gateway mostly *waits* on network I/O. Virtual threads make blocking code cheap, so I keep simple, readable, blocking code and still handle many concurrent requests. |
+| G2 | **JDK `java.net.http.HttpClient`** for forwarding | Built in, supports timeouts, works well with virtual threads. No extra dependency. (`RestTemplate` is deprecated in Spring 7.1 anyway.) |
+| G3 | **Records for DTOs/config** (`GatewayProperties`, `RequestContext`, `ProxyRequest`...) | Immutable by default, so safe to share between threads, and almost no boilerplate. No Lombok needed. |
+| G4 | **Constructor injection only** | Dependencies are explicit and final; objects are easy to build in unit tests without Spring. |
+| G5 | **State in memory, lock-free on the hot path** (`AtomicInteger`, `LongAdder`, `volatile`, immutable snapshots) | Every request touches this state. Locks would make requests queue behind each other. `synchronized` is used only for rare admin writes and each use has a comment. |
+| G6 | **One feature = one package** (`proxy`, `lb`, `ratelimit`, `health`, `resilience`, `metrics`, `admin`, `config`) | Easy to find things and easy to explain the architecture. |
+| G7 | **Git: one branch per step**, stacked (`step-2` starts from `step-1`) | Clean history; each step can be reviewed on its own. |
+| G8 | **Base package `com.prabhakar`**, module `gateway` = `com.prabhakar.gateway`, `demo-backend` = `com.prabhakar.demobackend`, `load-tester` = `com.prabhakar.loadtest` | Matches the Initializr skeleton. |
+
+### Spring Boot 4 differences I had to respect (vs the Boot 3 tutorials online)
+
+- Web starter is **`spring-boot-starter-webmvc`** (not `spring-boot-starter-web`). MVC test support is **`spring-boot-starter-webmvc-test`**.
+- Jackson 3 (`tools.jackson.*`). I never import Jackson directly; Spring converts records/maps to JSON for me.
+- `RestTemplate`/`TestRestTemplate` are deprecated, so integration tests use the JDK `HttpClient` against a real random port.
+- Boot 4 splits `spring-boot-autoconfigure` into many modules. `@SpringBootApplication` and `@ConfigurationProperties` still work as before.
+- Forwarded-header properties were reorganised in 4.2 (`server.request.header.forwarded.*`). **Not relevant to us:** we do NOT use Spring's forwarded-header handling; the gateway sets `X-Forwarded-For` itself.
+
+---
+
+## Step 1 — Skeleton + demo backend + proxy core + Round Robin
+
+**Branch:** `step-1-skeleton-proxy-roundrobin`
+
+### What was built
+
+```text
+pom.xml                              parent POM (spring-boot-starter-parent 4.2.0), 3 modules
+gateway/
+  config/GatewayProperties           immutable config record bound from application.yml
+  config/GatewayConfig               creates beans: HttpClient, BackendRegistry, LoadBalancerManager
+  health/Backend                     one upstream server (id, url, weight, counters, state)
+  health/BackendRegistry             thread-safe list of backends (immutable snapshot + volatile)
+  health/HealthState                 HEALTHY / UNHEALTHY (health checks arrive in step 4)
+  lb/LoadBalancer                    strategy interface
+  lb/RoundRobinLoadBalancer          algorithm #1
+  lb/LoadBalancerManager             holds all algorithms + the currently active one
+  lb/RequestContext                  immutable info about the request (ip, api key, excluded backends)
+  proxy/ProxyController              /api/** entry point (servlet -> records)
+  proxy/ProxyService                 choose backend -> forward -> map errors to 502/503/504
+  proxy/ProxyHeaders                 hop-by-hop header stripping
+  proxy/ProxyException(+Handler)     gateway-generated errors -> JSON with status code
+demo-backend/
+  DemoBackendApplication             port from first CLI arg (default 8081)
+  DemoController                     /health, /api/hello, /api/slow, /api/fail, /api/echo
+load-tester/                         placeholder main class (real one in step 7)
+```
+
+### How a request flows (step 1)
+
+1. Tomcat gives the request to a **virtual thread**.
+2. `ProxyController` reads method, raw path+query, headers, body (max 1 MB) into a `ProxyRequest`.
+3. `ProxyService` asks `LoadBalancerManager.current()` (round robin) for a backend. None eligible → **503**.
+4. It builds a JDK `HttpRequest` (same method/path/query/body; hop-by-hop headers removed; adds `X-Forwarded-For`, `X-Request-Id`).
+5. `activeConnections++` → `httpClient.send(...)` → `activeConnections--` in `finally`.
+6. Timeout → **504**, any other IO error → **502**, otherwise the backend's status/headers/body are returned. The gateway adds `X-Request-Id` and `X-Backend-Id` response headers.
+
+### Design choices and reasoning
+
+**Why `BackendRegistry` uses `volatile List` + `synchronized` writes**
+Reads happen on every request, writes (add/remove backend) almost never. A `volatile` reference to an *immutable* list gives every reader a consistent snapshot with zero locking. Writers copy the list, modify the copy, and swap it in; `synchronized` on the write methods only stops two admin calls from overwriting each other. (`CopyOnWriteArrayList` would also work, but then `size()` then `get(i)` in the load balancer can race with a removal; with an immutable snapshot the load balancer works on one list from start to end.)
+
+**Why `Math.floorMod(counter.getAndIncrement(), size)` in round robin**
+`AtomicInteger.getAndIncrement()` is lock-free, so threads never block each other. After ~2.1 billion requests the int overflows and becomes *negative*; `%` would then return a negative index and crash. `floorMod` always returns `0..size-1`. A unit test starts the counter near `Integer.MAX_VALUE` to prove it. Trade-off: if the backend list changes size, the rotation order shifts for one round. That is fine for round robin.
+
+**Why `LoadBalancerManager` with a `volatile` active algorithm**
+Strategy pattern: `ProxyService` only knows the `LoadBalancer` interface. The manager holds every algorithm in an `EnumMap`-style map and a `volatile` field says which one is active, so the admin API (step 6) can switch it at runtime with one write and no lock.
+
+**Why `RequestContext` is a record with `excludedBackendIds`**
+The interface in the spec is `choose(RequestContext)`. Retries (step 5) must avoid backends that already failed this request, and consistent hashing (step 3) needs the client key. Carrying that in one immutable object keeps the interface stable.
+
+**Why bytes (full buffering) instead of streaming**
+The request/response bodies are read fully into `byte[]`. That is simple, makes retries possible (body can be re-sent), and is fine for JSON API traffic. The cost is memory per request, so a body limit (`gateway.proxy.max-request-body`, default 1 MB, returns **413** above it) protects the `-Xmx128m` heap. Streaming would be the next improvement for large files.
+
+**Why headers are filtered**
+- *Hop-by-hop headers* (`Connection`, `Keep-Alive`, `Transfer-Encoding`, `Upgrade`, `TE`, `Trailer`, `Proxy-*`) describe one TCP connection, so a proxy must not pass them on (RFC 9110). Headers named inside `Connection: ...` are also hop-by-hop.
+- `Host`, `Content-Length`, `Expect` are removed because the JDK `HttpClient` **refuses** to let you set them (it computes them). Without this the gateway would throw `IllegalArgumentException`.
+- `Content-Length` is also removed from the *response*; the servlet container recomputes it from the body we write.
+
+**Why `X-Request-Id` is reused only if it looks safe**
+If the client sends a request id we keep it (useful for tracing across systems), but only if it matches `[A-Za-z0-9._-]{1,64}`. Otherwise a malicious value could inject odd characters into logs/headers. Else a random UUID is generated.
+
+**Why the raw (still encoded) URI is forwarded**
+`HttpServletRequest.getRequestURI()` is not decoded, so `a%20b` reaches the backend exactly as sent. Using the decoded path would break `%2F` or `+` semantics.
+
+**Why `followRedirects(NEVER)`**
+A gateway must return a backend's 3xx to the client unchanged. Following redirects itself would hide them and could leak requests to other hosts.
+
+**Why `HTTP_1_1` for the client**
+The JDK default tries an HTTP/2 cleartext upgrade (`Upgrade: h2c`). Not needed between gateway and backend, and one less thing to explain.
+
+**Why `activeConnections` is incremented before the call and decremented in `finally`**
+If an exception skipped the decrement, the counter would drift upwards forever and least-connections (step 3) would think a backend is busy. `finally` guarantees the decrement.
+
+**Error mapping**
+| Situation | Status |
+| --- | --- |
+| No eligible backend | 503 |
+| Connect or request timeout (`HttpTimeoutException`) | 504 |
+| Any other IO error (connection refused/reset) | 502 |
+| Body bigger than limit | 413 |
+| Request cannot be built (illegal header value, unsupported method) | 400 |
+
+**Demo backend port handling**
+`java -jar demo-backend.jar 8082` — first argument is the port, set as a *default property* (lowest priority). I first also had `server.port=8081` in `application.properties`; that **overrode the CLI value** and all three instances fought for 8081. Found while testing manually, fixed by removing the property. Lesson: `application.properties` beats default properties.
+
+### Tests (all pass)
+
+| Test | What it proves |
+| --- | --- |
+| `RoundRobinLoadBalancerTest` | order, even distribution (3000 calls → 1000 each), skips unhealthy, honours exclusions, empty when none, counter overflow |
+| `ProxyHeadersTest` | hop-by-hop, `Connection`-listed, restricted and response headers are handled |
+| `ProxyIntegrationTest` | real gateway + 2 stub backends: alternation, method/path/query/body preserved, `X-Forwarded-For` + `X-Request-Id` added, backend status passthrough, client request id kept |
+| `ProxyErrorMappingIntegrationTest` | connection refused → 502, slow backend → 504 |
+| `NoBackendIntegrationTest` | no backends → 503 |
+| `DemoControllerTest` | demo endpoints |
+
+### How to run (Windows PowerShell)
+
+```powershell
+.\mvnw.cmd clean verify                       # build + all tests
+java -jar demo-backend\target\demo-backend-0.0.1-SNAPSHOT.jar 8081   # repeat with 8082, 8083 (separate terminals)
+java -Xmx128m -jar gateway\target\gateway-0.0.1-SNAPSHOT.jar
+curl.exe http://localhost:8080/api/hello      # run several times: backend id rotates 8081 -> 8082 -> 8083
+```
+
+### Known limitations (fixed in later steps)
+
+- A dead backend is still chosen and returns 502 → health checks (step 4), circuit breaker (step 5).
+- No rate limiting yet (step 2). No metrics/admin API yet (step 6).
+- On Windows, `Start-Process java` returns the PID of a launcher shim, not the JVM; stop real JVMs by finding the child PID (`Get-CimInstance Win32_Process`).
