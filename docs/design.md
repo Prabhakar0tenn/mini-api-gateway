@@ -6,7 +6,7 @@ GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every ste
 | --- | --- | --- |
 | Proxy core, Round Robin, BackendRegistry, demo backend | 1 | done |
 | Rate limiter + filter | 2 | done |
-| Weighted RR, Least Connections, Consistent Hash | 3 | planned |
+| Weighted RR, Least Connections, Consistent Hash | 3 | done |
 | Health checks (active + passive) | 4 | planned |
 | Circuit breaker + retry | 5 | planned |
 | Metrics + admin API | 6 | planned |
@@ -232,6 +232,75 @@ flowchart TD
     G -- success --> OK([ALLOW<br/>remaining = floor tokens])
     G -- another thread won --> C
 ```
+
+## 3c. LLD — load balancing strategies (step 3)
+
+```mermaid
+classDiagram
+    class LoadBalancer {
+        <<interface>>
+        +choose(RequestContext) Optional~Backend~
+    }
+    class RoundRobinLoadBalancer {
+        -AtomicInteger counter
+    }
+    class WeightedRoundRobinLoadBalancer {
+        -Map currentWeights
+        -Object lock
+    }
+    class LeastConnectionsLoadBalancer {
+        -AtomicInteger tieBreaker
+    }
+    class ConsistentHashLoadBalancer {
+        -volatile Ring ring
+        -int virtualNodes
+        +hash(String) long
+    }
+    class Ring {
+        <<record>>
+        List source
+        NavigableMap points
+    }
+    class LoadBalancerManager {
+        -Map strategies
+        -volatile active
+    }
+    class BackendRegistry
+    LoadBalancer <|.. RoundRobinLoadBalancer
+    LoadBalancer <|.. WeightedRoundRobinLoadBalancer
+    LoadBalancer <|.. LeastConnectionsLoadBalancer
+    LoadBalancer <|.. ConsistentHashLoadBalancer
+    ConsistentHashLoadBalancer --> Ring
+    LoadBalancerManager o-- LoadBalancer
+    RoundRobinLoadBalancer --> BackendRegistry
+    WeightedRoundRobinLoadBalancer --> BackendRegistry
+    LeastConnectionsLoadBalancer --> BackendRegistry
+    ConsistentHashLoadBalancer --> BackendRegistry
+```
+
+### Consistent hash ring (3 backends, virtual nodes shown as small letters)
+
+```mermaid
+flowchart LR
+    subgraph Ring[Hash ring, sorted by TreeMap, clockwise]
+        direction LR
+        a1((A#0)) --> b1((B#0)) --> c1((C#0)) --> a2((A#1)) --> c2((C#1)) --> b2((B#1)) --> a3((A#2)) --> a1
+    end
+    K([key hash lands here]) -.->|ceilingEntry: first point clockwise| c2
+    c2 -->|backend C unhealthy?<br/>keep walking clockwise| b2
+```
+
+### Smooth weighted round robin (weights A=5, B=1, C=1)
+
+```mermaid
+flowchart TD
+    S([pick]) --> P1[current += weight for every backend]
+    P1 --> P2[choose backend with highest current]
+    P2 --> P3[chosen.current -= total weight]
+    P3 --> E([return chosen])
+```
+
+Sequence for 7 picks: A A B A C A A. Each cycle of 7 picks gives exactly 5:1:1.
 
 ## 4. Request flow (steps 1 and 2)
 

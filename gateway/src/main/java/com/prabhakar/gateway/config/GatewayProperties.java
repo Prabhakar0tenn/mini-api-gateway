@@ -33,7 +33,9 @@ public record GatewayProperties(
             @DefaultValue("1MB") DataSize maxRequestBody) {
     }
 
-    public record LoadBalancing(@DefaultValue("ROUND_ROBIN") LoadBalancingAlgorithm algorithm) {
+    public record LoadBalancing(
+            @DefaultValue("ROUND_ROBIN") LoadBalancingAlgorithm algorithm,
+            @DefaultValue("100") int virtualNodes) {
     }
 
     public record RateLimit(

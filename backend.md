@@ -231,4 +231,72 @@ gateway:
 - Unvalidated API keys can be rotated to dodge the limit (see above).
 - Sliding window algorithm arrives in step 8.
 
+## Step 3 — Weighted RR, Least Connections, Consistent Hash + tests
+
+**Branch:** `step-3-lb-algorithms` (created from step 2)
+
+### What was built
+
+```text
+lb/WeightedRoundRobinLoadBalancer   smooth weighted RR (nginx algorithm)
+lb/LeastConnectionsLoadBalancer     fewest in-flight requests, ties rotated
+lb/ConsistentHashLoadBalancer       TreeMap ring + virtual nodes, key = API key else client IP
+lb/LoadBalancingAlgorithm           + WEIGHTED_ROUND_ROBIN, LEAST_CONNECTIONS, CONSISTENT_HASH
+config                              gateway.load-balancing.virtual-nodes (default 100); all 4 strategies registered in GatewayConfig
+```
+
+### Which algorithm for which situation
+
+| Algorithm | Use when | Weakness |
+| --- | --- | --- |
+| Round robin | equal backends, similar requests | ignores load and capacity |
+| Weighted RR | backends of different size | ignores current load |
+| Least connections | request durations vary a lot | needs accurate in-flight counts; reads are slightly stale |
+| Consistent hash | want stickiness (cache locality, sessions) without a session store | uneven load if keys are skewed; a hot key hits one backend |
+
+### Design choices and reasoning
+
+**Smooth weighted round robin (nginx algorithm) and why `synchronized`**
+Each backend has a "current weight". Per pick: add every backend's weight to its current weight, choose the highest, subtract the total weight from the winner. With weights 5,1,1 this yields `A A B A C A A` (spread out) instead of `A A A A A B C` (burst). One pick must update the current weight of **all** backends as one step; that cannot be done with separate atomics, so a `synchronized` block guards a small `HashMap`. It is justified (and commented in code): the critical section is a tiny loop with no I/O, so it is microseconds compared with the proxied call. A lock-free alternative is CAS on an immutable `Map`, at the cost of allocating a map per request.
+Stale entries (removed/unhealthy backends) are dropped on each pick so a returning backend does not carry a distorted old weight.
+
+**Least connections: why no lock, and the honest race**
+We scan `backend.activeConnections().get()` and take the minimum. Counters change while we scan, so the result can be slightly stale and two simultaneous requests can pick the same backend. That is harmless (next pick corrects it) and avoids a global lock. The counter itself is a correct `AtomicInteger` (+1 before forwarding, -1 in `finally` in `ProxyService`), so it never drifts. Tie-break: an `AtomicInteger` rotation among the equally-least-loaded backends, otherwise an idle system would send everything to backend #1. Stronger alternative if needed: "power of two choices" (sample two random backends, take the less loaded).
+
+**Consistent hashing details**
+- The ring is a `TreeMap<Long, Backend>`; `tailMap(position)` walks clockwise, `headMap` handles wrap-around.
+- **Virtual nodes** (100 per backend, configurable): with only one point per backend the circle is cut very unevenly; many points per backend average out so each owns about an equal share, and a removed backend's load spreads over *all* the others instead of dumping on one neighbour.
+- **Ring is built from ALL registered backends; unhealthy/excluded ones are skipped while walking.** So a sick backend's keys move to the next clockwise backend, every other key stays put, and its keys come back when it recovers (tested).
+- **Rebuild only when the backend list changes.** `registry.all()` returns a new immutable list object on every add/remove, so `ring.source() == registry.all()` is a cheap reference check. The ring is immutable and held in a `volatile` field; if two threads rebuild at once they build identical rings, so no lock is needed.
+- **Points are named by backend URL, not by generated id**, so the same server keeps the same positions after remove/re-add or restart.
+- **Hash function:** 64-bit FNV-1a + a murmur3-style finalizer. `String.hashCode()` is 32-bit and gives clustered values for similar strings (`url#1`, `url#2`), which would clump a backend's virtual nodes together. We avoid MD5/SHA (no need for crypto, and security scanners flag them) and avoid a dependency (Guava). The key is `ctx.clientKey()`: API key if present, else IP.
+- Weights are not used by consistent hashing (would multiply virtual nodes by weight; left as an extension).
+
+**`LoadBalancerManager` now holds 4 strategies** in an enum map; switching is one volatile write (the admin endpoint arrives in step 6).
+
+### Tests
+
+| Test | What it proves |
+| --- | --- |
+| `WeightedRoundRobinLoadBalancerTest` | exact nginx sequence for 5,1,1; shares match weights over 1000 picks; equal weights == RR; unhealthy skipped and recovered cleanly |
+| `LeastConnectionsLoadBalancerTest` | picks minimum, follows changing load, ties spread evenly, ignores unhealthy/excluded |
+| `ConsistentHashLoadBalancerTest` (9) | same key → same backend; IP fallback; even spread; **adding a node moves keys only to the new node and about 1/N of them (<40% asserted)**; removing moves only that node's keys; unhealthy keys fail over and come back; retry exclusion |
+| `LoadBalancerManagerTest` | runtime switching, rejects unregistered algorithm |
+| `ConsistentHashIntegrationTest` | real HTTP: same API key always reaches the same stub |
+| `LeastConnectionsIntegrationTest` | real HTTP: while backend SLOW has one request in flight all new requests go to FAST; SLOW's counter returns to 0 (`finally` works) |
+
+### Config
+
+```yaml
+gateway:
+  load-balancing:
+    algorithm: CONSISTENT_HASH   # ROUND_ROBIN | WEIGHTED_ROUND_ROBIN | LEAST_CONNECTIONS | CONSISTENT_HASH
+    virtual-nodes: 100
+```
+
+### Known limitations
+
+- Weighted least connections / weighted consistent hash not implemented.
+- Algorithm can only be changed in config until the admin API (step 6).
+
 <!-- APPEND-NEXT-STEP -->

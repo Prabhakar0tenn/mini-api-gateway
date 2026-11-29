@@ -12,10 +12,13 @@ import org.springframework.context.annotation.Configuration;
 import com.prabhakar.gateway.common.SystemTimeSource;
 import com.prabhakar.gateway.common.TimeSource;
 import com.prabhakar.gateway.health.BackendRegistry;
+import com.prabhakar.gateway.lb.ConsistentHashLoadBalancer;
+import com.prabhakar.gateway.lb.LeastConnectionsLoadBalancer;
 import com.prabhakar.gateway.lb.LoadBalancer;
 import com.prabhakar.gateway.lb.LoadBalancerManager;
 import com.prabhakar.gateway.lb.LoadBalancingAlgorithm;
 import com.prabhakar.gateway.lb.RoundRobinLoadBalancer;
+import com.prabhakar.gateway.lb.WeightedRoundRobinLoadBalancer;
 import com.prabhakar.gateway.ratelimit.RateLimitManager;
 import com.prabhakar.gateway.ratelimit.RateLimitSettings;
 
@@ -62,6 +65,10 @@ public class GatewayConfig {
     public LoadBalancerManager loadBalancerManager(BackendRegistry registry, GatewayProperties props) {
         Map<LoadBalancingAlgorithm, LoadBalancer> strategies = new EnumMap<>(LoadBalancingAlgorithm.class);
         strategies.put(LoadBalancingAlgorithm.ROUND_ROBIN, new RoundRobinLoadBalancer(registry));
+        strategies.put(LoadBalancingAlgorithm.WEIGHTED_ROUND_ROBIN, new WeightedRoundRobinLoadBalancer(registry));
+        strategies.put(LoadBalancingAlgorithm.LEAST_CONNECTIONS, new LeastConnectionsLoadBalancer(registry));
+        strategies.put(LoadBalancingAlgorithm.CONSISTENT_HASH,
+                new ConsistentHashLoadBalancer(registry, props.loadBalancing().virtualNodes()));
         return new LoadBalancerManager(strategies, props.loadBalancing().algorithm());
     }
 }

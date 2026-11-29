@@ -224,7 +224,78 @@ A: Decouples algorithms from servlet API, immutable, easy to build in tests; car
 **Q: Why does `choose` return `Optional`?**
 A: "No backend" is a normal outcome, not an error in the algorithm; the caller turns it into 503.
 
-*(Weighted RR, least connections, consistent hashing questions are added in step 3.)*
+### Weighted round robin
+**Q: Explain smooth weighted round robin.**
+A: Each backend has a current weight. On every pick: add each backend's configured weight to its current weight, choose the highest, subtract the total of all weights from the chosen one. Over a cycle each backend is picked exactly `weight` times, but spread out: weights 5,1,1 give A A B A C A A rather than a burst of five A's.
+
+**Q: Why not just repeat each backend `weight` times in a list?**
+A: That is simple weighted RR and sends bursts to heavy backends (5 in a row). Smooth WRR avoids that and needs no big list.
+
+**Q: Why did you use `synchronized` here, given you avoid locks?**
+A: One pick must update the current weights of all backends together; separate atomics cannot make that a single step. The block is a few microseconds with no I/O. I documented it in code. A lock-free version would CAS an immutable map but allocates per request.
+
+**Q: What if a backend becomes unhealthy/removed?**
+A: Its stored weight is dropped on the next pick so a stale value cannot skew the schedule when it returns.
+
+**Q: Does weight consider current load?**
+A: No. Weighted RR only knows capacity ratios. Use least connections (or weighted least connections) when load varies.
+
+### Least connections
+**Q: How is the counter kept correct under concurrency?**
+A: `AtomicInteger` incremented before forwarding and decremented in `finally`, so every exit path (success, timeout, exception) undoes it. An integration test proves it returns to zero.
+
+**Q: What race condition does it have and why is it OK?**
+A: The LB reads several counters while others change, so the answer may be slightly stale and two requests may pick the same backend at the same instant. Self-correcting on the next pick; locking would serialize every request. If it mattered: "power of two choices" or reserving a slot with CAS inside `choose`.
+
+**Q: Why a tie-breaker?**
+A: When all counters are equal (idle system) a plain "first minimum" would always choose backend #1. A rotating `AtomicInteger` spreads ties.
+
+**Q: When is least connections better than round robin?**
+A: When requests have very different durations (some slow). RR keeps sending to a backend stuck on slow requests; least connections stops.
+
+**Q: Downside?**
+A: Counts in-flight requests, not their cost; a backend with one huge request looks "busy" less than one with two tiny ones. Also needs accurate decrement.
+
+### Consistent hashing
+**Q: Why consistent hashing instead of `hash(key) % N`?**
+A: With modulo, changing N remaps almost every key (about (N-1)/N), destroying cache locality. With a ring, adding a node moves only about 1/(N+1) of keys, and only to the new node.
+
+**Q: What are virtual nodes and why are they needed?**
+A: Each backend is placed on the ring many times (e.g. 100). With one point each, arcs are very uneven (some backends get double load). Many points average out, and when a backend leaves its load is spread over all others, not onto a single neighbour.
+
+**Q: Why a `TreeMap`?**
+A: Sorted map with `ceilingEntry`/`tailMap`: finds "first point clockwise" in O(log n). `headMap` handles wrap-around.
+
+**Q: How do you handle an unhealthy backend?**
+A: The ring contains all registered backends; while walking clockwise I skip unhealthy/excluded ones. Only that backend's keys move (to the next healthy), and they come back on recovery. Rebuilding the ring on every health change would work too but would be wasteful and slightly less stable.
+
+**Q: When is the ring rebuilt and how is that thread-safe?**
+A: Only when the backend list changes. `registry.all()` returns a new immutable list object per change, so `ring.source() == registry.all()` detects it. The ring is immutable and published via a `volatile` field; concurrent rebuilds produce equal rings so no lock is needed.
+
+**Q: Why `String.hashCode()` is not good enough?**
+A: Only 32 bits, and similar strings like `url#1`, `url#2` hash to nearby values, so a backend's virtual nodes would clump. I use 64-bit FNV-1a plus a murmur3-style mixer: no dependency, good spread.
+
+**Q: Why MD5/SHA is not used?**
+A: Not needed (no security requirement), slower, allocates, and flagged by scanners. Murmur/FNV-style hashes are the usual choice for rings.
+
+**Q: Why name ring points by URL and not by backend id?**
+A: Ids are generated per registration (`backend-4`); the same server re-added would get new positions and its keys would move. URL is the stable identity.
+
+**Q: How do you test "minimal key movement"?**
+A: Assign 10,000 keys, add a backend, assign again: every moved key must have moved to the new backend, and the moved fraction must be well below what modulo hashing would give (asserted < 40% for 3→4 nodes; ideal 25%).
+
+**Q: What are the downsides?**
+A: Hot keys still hit one backend; load balance is statistical, not exact; stickiness breaks if the backend dies (acceptable: it is a routing hint, not session storage).
+
+**Q: What key do you hash?**
+A: API key if present, else client IP (same rule as rate limiting). Behind NAT many users share an IP, so IP stickiness is coarse.
+
+**Q: Could you support weights?**
+A: Yes: multiply the number of virtual nodes by the backend weight. Not done to keep it simple.
+
+### Strategy pattern / `LoadBalancerManager`
+**Q: How do you switch algorithms safely at runtime?**
+A: One `volatile` reference to the active algorithm. Requests in progress finish with the old strategy; new ones use the new one. No lock. Stateful strategies (RR counter) just continue.
 
 ### `BackendRegistry` and `Backend`
 **Q: What is shared mutable state here and how is it protected?**

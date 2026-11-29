@@ -81,6 +81,24 @@ curl.exe -H "X-API-Key: alice" -i http://localhost:8080/api/hello
 
 Clients should honour `Retry-After` and back off.
 
+## Step 3 contract: choosing the load-balancing algorithm
+
+Set at startup with `gateway.load-balancing.algorithm` (runtime switch via admin API arrives in step 6):
+
+| Value | Behaviour the client sees |
+| --- | --- |
+| `ROUND_ROBIN` | backends take turns |
+| `WEIGHTED_ROUND_ROBIN` | backends take turns in proportion to `weight` (e.g. 5:1:1) |
+| `LEAST_CONNECTIONS` | new requests go to the backend with the fewest requests in progress |
+| `CONSISTENT_HASH` | the same `X-API-Key` (or same client IP when there is no key) always reaches the same backend; adding/removing a backend moves only a small share of callers |
+
+Try (look at the `X-Backend-Id` response header):
+
+```powershell
+$env:GATEWAY_LOADBALANCING_ALGORITHM="CONSISTENT_HASH"; java -jar gateway\target\gateway-0.0.1-SNAPSHOT.jar
+1..5 | % { curl.exe -s -H "X-API-Key: alice" -D - -o NUL http://localhost:8080/api/hello | Select-String "X-Backend-Id" }
+```
+
 ## Demo backend contract (direct, ports 8081-8083)
 
 | Endpoint | Behaviour |
@@ -101,6 +119,7 @@ Start an instance: `java -jar demo-backend\target\demo-backend-0.0.1-SNAPSHOT.ja
 | `gateway.proxy.request-timeout` | 10s | whole request timeout |
 | `gateway.proxy.max-request-body` | 1MB | larger → 413 |
 | `gateway.load-balancing.algorithm` | ROUND_ROBIN | active algorithm at startup |
+| `gateway.load-balancing.virtual-nodes` | 100 | consistent hash: ring points per backend |
 | `gateway.rate-limit.enabled` | true | turn the limiter on/off |
 | `gateway.rate-limit.token-bucket.capacity` | 100 | max burst per key |
 | `gateway.rate-limit.token-bucket.refill-per-second` | 50 | sustained rate per key |

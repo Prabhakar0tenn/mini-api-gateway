@@ -14,7 +14,8 @@ gateway:
     request-timeout: 10s
     max-request-body: 1MB
   load-balancing:
-    algorithm: ROUND_ROBIN
+    algorithm: ROUND_ROBIN     # ROUND_ROBIN | WEIGHTED_ROUND_ROBIN | LEAST_CONNECTIONS | CONSISTENT_HASH
+    virtual-nodes: 100         # consistent hashing: points per backend on the ring
   rate-limit:
     enabled: true
     algorithm: TOKEN_BUCKET
