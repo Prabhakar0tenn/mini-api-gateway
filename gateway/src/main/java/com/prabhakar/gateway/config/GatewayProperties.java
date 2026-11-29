@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
 
 import com.prabhakar.gateway.lb.LoadBalancingAlgorithm;
+import com.prabhakar.gateway.ratelimit.RateLimitAlgorithm;
 
 /**
  * All gateway settings, bound from the "gateway.*" keys in application.yml.
@@ -18,6 +19,7 @@ import com.prabhakar.gateway.lb.LoadBalancingAlgorithm;
 public record GatewayProperties(
         @DefaultValue Proxy proxy,
         @DefaultValue LoadBalancing loadBalancing,
+        @DefaultValue RateLimit rateLimit,
         List<BackendEntry> backends) {
 
     public GatewayProperties {
@@ -32,6 +34,16 @@ public record GatewayProperties(
     }
 
     public record LoadBalancing(@DefaultValue("ROUND_ROBIN") LoadBalancingAlgorithm algorithm) {
+    }
+
+    public record RateLimit(
+            @DefaultValue("true") boolean enabled,
+            @DefaultValue("TOKEN_BUCKET") RateLimitAlgorithm algorithm,
+            @DefaultValue TokenBucket tokenBucket,
+            @DefaultValue("60s") Duration cleanupInterval) {
+    }
+
+    public record TokenBucket(@DefaultValue("100") long capacity, @DefaultValue("50") double refillPerSecond) {
     }
 
     public record BackendEntry(String url, @DefaultValue("1") int weight) {

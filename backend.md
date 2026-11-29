@@ -138,5 +138,97 @@ curl.exe http://localhost:8080/api/hello      # run several times: backend id ro
 ### Known limitations (fixed in later steps)
 
 - A dead backend is still chosen and returns 502 → health checks (step 4), circuit breaker (step 5).
-- No rate limiting yet (step 2). No metrics/admin API yet (step 6).
+- No metrics/admin API yet (step 6).
 - On Windows, `Start-Process java` returns the PID of a launcher shim, not the JVM; stop real JVMs by finding the child PID (`Get-CimInstance Win32_Process`).
+
+---
+
+## Step 2 — TokenBucket rate limiter + RateLimitFilter + tests
+
+**Branch:** `step-2-ratelimit-tokenbucket` (created from step 1)
+
+### What was built
+
+```text
+common/TimeSource, SystemTimeSource      injectable clock (nanoTime + currentTimeMillis)
+ratelimit/RateLimiter                    strategy interface: tryAcquire(key), removeIdleKeys(), trackedKeys()
+ratelimit/RateLimitResult                allowed, limit, remaining, retryAfterSeconds
+ratelimit/TokenBucketRateLimiter         lock-free token bucket (CAS on immutable state)
+ratelimit/RateLimitSettings + Algorithm  the numbers + enum (admin API changes these in step 6)
+ratelimit/RateLimitManager               holds the active limiter (volatile), reconfigure() at runtime
+ratelimit/RateLimitFilter                servlet filter in front of /api/**: 429 + headers
+ratelimit/RateLimitCleanupTask           scheduled thread that deletes idle keys
+config/GatewayProperties                 + gateway.rate-limit.* (enabled, algorithm, token-bucket, cleanup-interval)
+test: ManualTimeSource                   fake clock, moved by hand
+```
+
+### How token bucket works (say this in an interview)
+
+Each key (API key or IP) has a bucket with at most `capacity` tokens. Every request removes 1 token.
+Tokens come back at `refillPerSecond`. Empty bucket → reject (429). So a client may **burst** up to
+`capacity` requests at once, but over time only `refillPerSecond` requests per second.
+
+**Lazy refill:** there is no timer adding tokens. When a request arrives we compute
+`tokens = min(capacity, oldTokens + secondsSinceLastRefill * refillPerSecond)`. Zero cost for idle keys, no background thread.
+
+### Design choices and reasoning
+
+**Lock-free with CAS on an immutable state**
+The bucket state is `record BucketState(double tokens, long lastRefillNanos)` inside an `AtomicReference`.
+To take a token: read state → compute new state → `compareAndSet(old, new)`. If another thread won, retry with fresh state.
+Why not `synchronized`? Every request from a key would queue behind each other. Why immutable state? Two fields (`tokens`, `lastRefill`) must change together; with an immutable object one CAS swaps both atomically (two separate atomics could be seen half-updated). A new object per change also avoids the ABA problem.
+
+**Rejected requests do not write**
+When there are < 1 token we just return rejected without touching the state. Cheaper, and under attack (many rejected requests) there is no CAS contention at all. The partial token count is not lost because `lastRefillNanos` stays unchanged.
+
+**`System.nanoTime()` (through `TimeSource`), not `currentTimeMillis()`**
+`nanoTime` is monotonic: never jumps when the system clock is changed (NTP, daylight saving). Rate math must never see negative elapsed time. We also guard with `Math.max(0, ...)`.
+
+**`TimeSource` interface**
+The spec says to inject a clock everywhere time is used. Tests use `ManualTimeSource` and call `advanceSeconds(2)`. No `Thread.sleep`, no flaky tests. Only `nanoTime` is used by the limiter; `currentTimeMillis` is there for later steps (sliding window, metrics).
+
+**Idle key cleanup: "a full bucket == a new bucket"**
+A bucket that has refilled to capacity carries no information, so we can delete it safely and the next request recreates it full. That gives a precise rule for "idle" without storing last-access timestamps. `computeIfPresent` does check+remove atomically for that map entry. Accepted tiny race (documented in code): a thread that fetched the bucket just before removal may spend one token on the deleted object.
+
+**Cleanup runs on its own daemon thread (`ScheduledExecutorService`)**
+`@Scheduled` needs extra config/format handling for durations; an explicit executor is 10 lines, obvious to read, shut down in `destroy()`, and is the same pattern used for the health checker (step 4). The task body is wrapped in `try/catch` because an exception in a scheduled task silently cancels all future runs.
+
+**Why a servlet `Filter` (extends `OncePerRequestFilter`)**
+It runs before Spring MVC, so a rejected request never reads the body, picks a backend or opens a connection. `OncePerRequestFilter` guarantees one run per request. `shouldNotFilter` limits it to `/api/**` so admin endpoints are never rate limited. `@Order(HIGHEST_PRECEDENCE + 20)` leaves room for filters that must run before it (admin key check, metrics).
+
+**Key = API key else client IP, with a prefix (`key:` / `ip:`)**
+Without prefixes an API key whose text equals someone's IP would share their bucket. The IP is `getRemoteAddr()` (the TCP peer) because `X-Forwarded-For` can be forged by the client.
+Known weakness (documented honestly): the API key is not validated, so an attacker can send a new random `X-API-Key` each time to get a fresh bucket. In production keys are validated against a store first; or limit by IP in addition.
+
+**Headers**
+Both allowed and rejected responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`. Rejected responses add `Retry-After` (whole seconds, at least 1) and a small JSON body. `Retry-After = ceil((1 - tokens) / refillPerSecond)`.
+
+**`RateLimitManager` (volatile `Active(limiter, settings)`)**
+Same idea as `LoadBalancerManager`: one volatile reference lets the admin API (step 6) swap algorithm/limits at runtime. Limiter and settings are in one record so they are swapped together. Switching resets counters (simple, acceptable for an admin action).
+
+### Tests
+
+| Test | What it proves |
+| --- | --- |
+| `TokenBucketRateLimiterTest` (9) | burst then reject, remaining count, retry-after, refill over time, partial refill remembered, never above capacity, keys independent, only idle keys removed, invalid config rejected |
+| `TokenBucketConcurrencyTest` (2) | **100 threads × 1000 attempts**. Frozen time: allowed == capacity exactly (no lost updates). Real time: allowed <= capacity + refill × elapsed |
+| `RateLimitIntegrationTest` (3) | real HTTP: 4th request → 429 + headers, rejected request never reaches the backend, separate buckets per API key, IP fallback |
+
+### Config
+
+```yaml
+gateway:
+  rate-limit:
+    enabled: true
+    algorithm: TOKEN_BUCKET
+    token-bucket: { capacity: 100, refill-per-second: 50 }
+    cleanup-interval: 60s
+```
+
+### Known limitations
+
+- Per gateway instance (not shared). Distributed fix: Redis + Lua script for atomic check-and-decrement.
+- Unvalidated API keys can be rotated to dodge the limit (see above).
+- Sliding window algorithm arrives in step 8.
+
+<!-- APPEND-NEXT-STEP -->

@@ -16,6 +16,7 @@ headers, status codes, curl examples) and is updated at every step. If a dashboa
 ## Step 1 contract: `/api/**`
 
 Any method, any path under `/api/` is forwarded to one backend chosen by the active load-balancing algorithm.
+Since step 2 every `/api/**` request first passes the rate limiter (see "Step 2 contract" below).
 
 **Request:** method, path, query string, body and end-to-end headers are preserved. Hop-by-hop headers are removed.
 **Added by the gateway (sent to backend):** `X-Forwarded-For` (client IP appended to any existing chain), `X-Request-Id`.
@@ -47,6 +48,39 @@ curl.exe "http://localhost:8080/api/fail?rate=1"                  # backend 500 
 curl.exe -H "X-Request-Id: my-trace-1" -i http://localhost:8080/api/hello
 ```
 
+## Step 2 contract: rate limiting (applies to `/api/**` only)
+
+The caller is identified by the `X-API-Key` header if present, otherwise by its IP address. Each caller has a token bucket:
+a burst of `capacity` requests is allowed, then `refill-per-second` requests per second.
+
+Every response (allowed or not) carries:
+
+| Header | Meaning |
+| --- | --- |
+| `X-RateLimit-Limit` | bucket capacity |
+| `X-RateLimit-Remaining` | whole tokens left |
+
+When the bucket is empty the gateway answers **429 Too Many Requests** *without contacting any backend*:
+
+```http
+HTTP/1.1 429
+Retry-After: 1
+X-RateLimit-Limit: 100
+X-RateLimit-Remaining: 0
+Content-Type: application/json
+
+{"status":429,"error":"Rate limit exceeded","retryAfterSeconds":1}
+```
+
+```powershell
+# hammer the gateway, expect 200s then 429s (default capacity 100)
+1..150 | % { curl.exe -s -o NUL -w "%{http_code} " http://localhost:8080/api/hello }
+# a different API key has its own bucket
+curl.exe -H "X-API-Key: alice" -i http://localhost:8080/api/hello
+```
+
+Clients should honour `Retry-After` and back off.
+
 ## Demo backend contract (direct, ports 8081-8083)
 
 | Endpoint | Behaviour |
@@ -67,4 +101,8 @@ Start an instance: `java -jar demo-backend\target\demo-backend-0.0.1-SNAPSHOT.ja
 | `gateway.proxy.request-timeout` | 10s | whole request timeout |
 | `gateway.proxy.max-request-body` | 1MB | larger → 413 |
 | `gateway.load-balancing.algorithm` | ROUND_ROBIN | active algorithm at startup |
+| `gateway.rate-limit.enabled` | true | turn the limiter on/off |
+| `gateway.rate-limit.token-bucket.capacity` | 100 | max burst per key |
+| `gateway.rate-limit.token-bucket.refill-per-second` | 50 | sustained rate per key |
+| `gateway.rate-limit.cleanup-interval` | 60s | how often idle keys are dropped |
 | `gateway.backends[n].url / weight` | 3 local demo backends | initial backends |

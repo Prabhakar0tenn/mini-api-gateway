@@ -239,7 +239,89 @@ A: Non-blank http/https URL with a host, weight ≥ 1. Admin input is untrusted;
 ---
 
 ## 7. Package `ratelimit` (step 2, 8)
-*(filled in step 2 and 8)*
+
+### Token bucket (concepts)
+**Q: Explain token bucket.**
+A: Each client has a bucket with capacity C that refills at R tokens/second; a request takes one token; empty → 429. Allows bursts up to C while the long-run rate is R.
+
+**Q: Token bucket vs sliding window counter — when which? Burst handling?**
+A: Token bucket allows bursts (good for bursty but legit clients; smooth long-run rate) and needs 2 numbers per key. Sliding window counter limits "N requests per window" more strictly, with no burst beyond the limit; it approximates a true sliding window by weighting the previous window's count (step 8). A fixed window counter allows 2x burst at window edges; the sliding window counter fixes that cheaply. Sliding window log is exact but stores every timestamp (memory heavy). Leaky bucket smooths output to a constant rate.
+
+**Q: What is "lazy refill" and why use it?**
+A: No timer thread adds tokens; on each request I compute tokens = min(capacity, old + elapsed × rate). No background work and idle keys cost nothing.
+
+**Q: Why is it lock-free? How?**
+A: State is an immutable record in an `AtomicReference`. A thread computes the new state and does `compareAndSet`; if it fails someone else changed it, so retry. No thread blocks and no token is spent twice.
+
+**Q: Why an immutable state object instead of two atomics (tokens, lastRefill)?**
+A: The two values must change together. Two separate atomics can be observed half-updated; one reference to an immutable pair is swapped atomically.
+
+**Q: Could the CAS loop starve a thread?**
+A: In theory yes (lock-free ≠ wait-free), but every failed CAS means another thread made progress; the loop body is tiny so in practice retries are rare. Under extreme contention you could shard keys or use `synchronized` per bucket.
+
+**Q: Why don't you write state when rejecting?**
+A: Nothing changes (no token spent), so skipping the CAS makes rejected requests cheaper and avoids contention under attack. Partial tokens are not lost because `lastRefillNanos` is unchanged.
+
+**Q: Why `nanoTime` and not `currentTimeMillis`?**
+A: Monotonic: not affected by clock changes (NTP, DST), so elapsed time is never negative. Millis resolution is also too coarse for rates.
+
+**Q: How do you compute `Retry-After`?**
+A: `ceil((1 - tokens) / refillPerSecond)` seconds, at least 1: the time until one full token exists.
+
+**Q: Floating point for tokens — any problem?**
+A: Tiny rounding error is possible, but `double` has plenty of precision for these ranges, and errors cannot accumulate because state is recomputed from time. Alternative: integer "micro-tokens". I chose double for readability.
+
+**Q: How do you stop the key map growing forever?**
+A: A scheduled task removes buckets that have refilled to full (identical to a new bucket, so no information is lost). `computeIfPresent` makes check+remove atomic per entry.
+
+**Q: What race remains in the cleanup?**
+A: A thread that got the bucket just before removal may spend a token on the removed object; the key then restarts with a full bucket. At most one extra token; accepted and documented.
+
+**Q: What is the memory cost per key?**
+A: A `ConcurrentHashMap` entry + `AtomicReference` + `BucketState` + the key string: well under 200 bytes. A million keys is on the order of 100+ MB, which is why cleanup and an upper bound on keys matter.
+
+**Q: How could an attacker bypass the limiter?**
+A: Rotate `X-API-Key` values (each gets a new bucket) or use many IPs. Fix: validate API keys against a store before using them as limiter keys; limit by IP too; add global limits.
+
+**Q: Why is the IP taken from `getRemoteAddr()` and not `X-Forwarded-For`?**
+A: The header is client-controlled and spoofable. Behind a trusted load balancer I would configure the trusted proxy and take the address that proxy appended.
+
+**Q: How do multiple gateway instances share limits?**
+A: They do not today (limits are per instance, so the real limit is N × configured). Use Redis with an atomic Lua script (read tokens, refill, decrement in one step) so all instances see one counter. Trade-off: network hop per request, Redis becomes a dependency; fall back to local limiting if Redis is down.
+
+### `RateLimitFilter`
+**Q: Why a Filter, not an interceptor or inside the controller?**
+A: It runs before Spring MVC, so a rejected request costs almost nothing (no body read, no backend selection). Also keeps the controller free of cross-cutting code.
+
+**Q: What does `OncePerRequestFilter` give you?**
+A: Guarantees one execution per request even with forwards/error dispatches, and `shouldNotFilter` for easy URL scoping.
+
+**Q: Why prefix the key with `key:` / `ip:`?**
+A: So an API key can never collide with an IP bucket.
+
+**Q: What status and headers do rejected requests get?**
+A: 429, `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining: 0`, small JSON body.
+
+**Q: Why do allowed responses also carry `X-RateLimit-*`?**
+A: Lets well-behaved clients slow down before hitting the limit.
+
+**Q: Why is the admin API not rate limited?**
+A: The filter only applies to `/api/**`; admin is protected by a key instead, and locking out the operator during an overload would be bad.
+
+### `RateLimitManager` / `RateLimitCleanupTask`
+**Q: How do you change limits at runtime without a race?**
+A: Build a new limiter, then publish it with one volatile write. In-flight requests finish on the old limiter. Cost: counters reset.
+
+**Q: Why is the cleanup task body wrapped in try/catch?**
+A: An uncaught exception in `scheduleWithFixedDelay` silently stops all future runs.
+
+**Q: `scheduleAtFixedRate` vs `scheduleWithFixedDelay`?**
+A: Fixed rate tries to keep a constant start-to-start period and can pile up runs if one is slow; fixed delay waits after each run finishes. Cleanup should not overlap itself, so fixed delay.
+
+**Q: Why a daemon thread?**
+A: A non-daemon thread would keep the JVM alive after shutdown.
+
+*(Sliding window questions are added in step 8.)*
 
 ## 8. Package `health` (step 4)
 *(filled in step 4)*
@@ -295,7 +377,13 @@ A: `TestRestTemplate` is deprecated in Boot 4.2; and real HTTP through the real 
 A: Set `request-timeout=500ms` in the test and a stub that sleeps 3 s: a large margin, 504 is certain.
 
 **Q: How do you test things that depend on time?**
-A: Inject a time source (from step 2) so tests control time instead of sleeping.
+A: A `TimeSource` interface is injected wherever time is read. Tests use `ManualTimeSource` and call `advanceSeconds(2)`: instant, deterministic, no `Thread.sleep`.
+
+**Q: How did you test thread-safety of the token bucket?**
+A: 100 threads start together (CountDownLatch) and call `tryAcquire` 1000 times each on one key. With frozen time the number allowed must equal capacity exactly (a lost update would exceed it). With real time it must be ≤ capacity + refill × elapsed. Concurrency tests can only prove presence of bugs, not their absence; the lock-free design reasoning covers the rest.
+
+**Q: Why latch-start all threads at once?**
+A: Otherwise early threads finish before late ones start and you test nothing concurrent.
 
 **Q: Why random ports and `@DynamicPropertySource`?**
 A: No port clashes on CI/parallel runs; stub ports are known only at runtime and fed into the config.

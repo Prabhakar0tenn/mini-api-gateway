@@ -5,7 +5,7 @@ GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every ste
 | Component | Step | Status |
 | --- | --- | --- |
 | Proxy core, Round Robin, BackendRegistry, demo backend | 1 | done |
-| Rate limiter + filter | 2 | planned |
+| Rate limiter + filter | 2 | done |
 | Weighted RR, Least Connections, Consistent Hash | 3 | planned |
 | Health checks (active + passive) | 4 | planned |
 | Circuit breaker + retry | 5 | planned |
@@ -160,19 +160,102 @@ classDiagram
     LoadBalancer ..> RequestContext
 ```
 
-## 4. Request flow (step 1)
+## 3b. LLD — rate limiting (step 2)
+
+```mermaid
+classDiagram
+    class RateLimitFilter {
+        <<OncePerRequestFilter>>
+        -clientKey(request) String
+        #doFilterInternal()
+    }
+    class RateLimitManager {
+        -volatile Active active
+        +current() RateLimiter
+        +reconfigure(RateLimitSettings)
+        +removeIdleKeys() int
+    }
+    class RateLimiter {
+        <<interface>>
+        +tryAcquire(key) RateLimitResult
+        +removeIdleKeys() int
+        +trackedKeys() int
+    }
+    class TokenBucketRateLimiter {
+        -ConcurrentHashMap buckets  key to AtomicReference of BucketState
+        -capacity
+        -refillPerSecond
+    }
+    class BucketState {
+        <<record>>
+        double tokens
+        long lastRefillNanos
+    }
+    class RateLimitResult {
+        <<record>>
+        allowed, limit, remaining, retryAfterSeconds
+    }
+    class RateLimitSettings {
+        <<record>>
+        algorithm, capacity, refillPerSecond
+    }
+    class RateLimitCleanupTask {
+        -ScheduledExecutorService scheduler
+    }
+    class TimeSource {
+        <<interface>>
+        +nanoTime() long
+        +currentTimeMillis() long
+    }
+    RateLimitFilter --> RateLimitManager
+    RateLimitManager --> RateLimiter
+    RateLimiter <|.. TokenBucketRateLimiter
+    TokenBucketRateLimiter --> BucketState
+    TokenBucketRateLimiter --> TimeSource
+    TokenBucketRateLimiter ..> RateLimitResult
+    RateLimitManager --> RateLimitSettings
+    RateLimitCleanupTask --> RateLimitManager
+    TimeSource <|.. SystemTimeSource
+```
+
+### Token bucket: what one `tryAcquire` does (CAS loop)
+
+```mermaid
+flowchart TD
+    A([tryAcquire key]) --> B[get or create bucket<br/>computeIfAbsent, starts full]
+    B --> C[read current state<br/>tokens, lastRefill]
+    C --> D[now = nanoTime<br/>tokens' = min capacity, tokens + elapsed x refillRate]
+    D --> E{tokens' >= 1 ?}
+    E -- no --> R([REJECT: 429<br/>retryAfter = ceil 1 - tokens' / rate])
+    E -- yes --> F[new state = tokens' - 1, now]
+    F --> G{compareAndSet<br/>current -> new}
+    G -- success --> OK([ALLOW<br/>remaining = floor tokens])
+    G -- another thread won --> C
+```
+
+## 4. Request flow (steps 1 and 2)
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant C as Client
+    participant RF as RateLimitFilter
+    participant RL as RateLimiter (token bucket)
     participant PC as ProxyController
     participant PS as ProxyService
     participant LB as LoadBalancer (RR)
     participant REG as BackendRegistry
     participant B as Backend (8081..8083)
 
-    C->>PC: GET /api/hello
+    C->>RF: GET /api/hello  (X-API-Key optional)
+    RF->>RL: tryAcquire("key:abc" or "ip:1.2.3.4")
+    alt bucket empty
+        RL-->>RF: rejected
+        RF-->>C: 429 + Retry-After + X-RateLimit-*  (no backend touched)
+    else allowed
+        RL-->>RF: allowed (remaining)
+        RF->>PC: continue filter chain
+    end
     PC->>PC: build ProxyRequest (raw path, headers, body<=1MB, requestId)
     PC->>PS: forward(request)
     PS->>LB: choose(ctx)

@@ -9,16 +9,33 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import com.prabhakar.gateway.common.SystemTimeSource;
+import com.prabhakar.gateway.common.TimeSource;
 import com.prabhakar.gateway.health.BackendRegistry;
 import com.prabhakar.gateway.lb.LoadBalancer;
 import com.prabhakar.gateway.lb.LoadBalancerManager;
 import com.prabhakar.gateway.lb.LoadBalancingAlgorithm;
 import com.prabhakar.gateway.lb.RoundRobinLoadBalancer;
+import com.prabhakar.gateway.ratelimit.RateLimitManager;
+import com.prabhakar.gateway.ratelimit.RateLimitSettings;
 
 /** Wires the plain Java objects together as Spring beans (constructor injection everywhere). */
 @Configuration
 @EnableConfigurationProperties(GatewayProperties.class)
 public class GatewayConfig {
+
+    @Bean
+    public TimeSource timeSource() {
+        return new SystemTimeSource();
+    }
+
+    @Bean
+    public RateLimitManager rateLimitManager(GatewayProperties props, TimeSource timeSource) {
+        GatewayProperties.RateLimit rl = props.rateLimit();
+        RateLimitSettings settings = new RateLimitSettings(rl.algorithm(),
+                rl.tokenBucket().capacity(), rl.tokenBucket().refillPerSecond());
+        return new RateLimitManager(settings, timeSource);
+    }
 
     @Bean
     public HttpClient gatewayHttpClient(GatewayProperties props) {

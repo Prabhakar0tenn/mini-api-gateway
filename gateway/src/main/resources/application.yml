@@ -15,6 +15,13 @@ gateway:
     max-request-body: 1MB
   load-balancing:
     algorithm: ROUND_ROBIN
+  rate-limit:
+    enabled: true
+    algorithm: TOKEN_BUCKET
+    token-bucket:
+      capacity: 100            # burst size per client key
+      refill-per-second: 50    # sustained requests per second per client key
+    cleanup-interval: 60s      # how often idle keys are forgotten
   backends:
     - url: http://localhost:8081
       weight: 1
