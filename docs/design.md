@@ -1,6 +1,7 @@
 # Design diagrams (Mermaid)
 
 GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every step; all nine steps are done.
+New to the project? Read [architecture-overview.md](architecture-overview.md) first (one-page HLD, LLD, flows, thread map).
 
 | Component | Step | Status |
 | --- | --- | --- |
