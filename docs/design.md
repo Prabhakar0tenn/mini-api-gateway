@@ -1,6 +1,6 @@
 # Design diagrams (Mermaid)
 
-GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every step. The status table says which parts exist yet.
+GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every step; all nine steps are done.
 
 | Component | Step | Status |
 | --- | --- | --- |
@@ -12,10 +12,11 @@ GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every ste
 | Metrics + admin API | 6 | done |
 | Load tester | 7 | done |
 | Sliding window limiter | 8 | done |
+| README, deployment notes (systemd, -Xmx128m) | 9 | done |
 
 ---
 
-## 1. Architecture (the target system, what runs where)
+## 1. Architecture (what runs where)
 
 ```mermaid
 flowchart LR
@@ -23,16 +24,16 @@ flowchart LR
 
     subgraph GW[Gateway JVM  -Xmx128m  Spring MVC + virtual threads]
         direction TB
-        RL[RateLimitFilter<br/>step 2, 8]
+        RL[RateLimitFilter<br/>token bucket or sliding window]
         PC[ProxyController<br/>/api/**]
         PS[ProxyService]
         LB[LoadBalancerManager<br/>RR / WRR / LeastConn / ConsistentHash]
-        CB[CircuitBreaker per backend<br/>step 5]
-        RP[RetryPolicy<br/>step 5]
+        CB[CircuitBreaker per backend]
+        RP[RetryPolicy<br/>idempotent only, backoff + jitter]
         REG[(BackendRegistry<br/>in memory)]
-        HC[HealthChecker<br/>scheduled, step 4]
-        MET[MetricsRegistry<br/>step 6]
-        ADM[AdminController<br/>/admin/**, step 6]
+        HC[HealthChecker<br/>scheduled pings]
+        MET[MetricsRegistry<br/>histogram + counters]
+        ADM[AdminController<br/>/admin/**]
         RL --> PC --> PS
         PS --> LB --> REG
         PS --> CB
@@ -85,7 +86,7 @@ flowchart TB
 
 Why this layering: edge checks are cheapest and run first (reject early); routing decides *where*; resilience decides *whether it is safe* and *what to do on failure*; state is shared by all request threads and is lock-free on the hot path.
 
-## 3. LLD — class diagram (step 1 classes that exist today)
+## 3. LLD — class diagram: proxy core and registry (step 1)
 
 ```mermaid
 classDiagram
@@ -693,7 +694,7 @@ flowchart TD
     G -- lost race --> B
 ```
 
-## 4. Request flow (steps 1 and 2)
+## 4. Request flow: basic path (steps 1 and 2)
 
 ```mermaid
 sequenceDiagram
@@ -738,5 +739,46 @@ sequenceDiagram
             PC-->>C: same status/body + X-Request-Id + X-Backend-Id
         end
         PS->>PS: finally activeConnections--
+    end
+```
+
+## 5. Complete request flow with every protection (final system)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant MF as MetricsFilter
+    participant RF as RateLimitFilter
+    participant PS as ProxyService
+    participant LB as LoadBalancer
+    participant CB as CircuitBreaker (per backend)
+    participant B1 as Backend A
+    participant B2 as Backend B
+
+    C->>MF: GET /api/hello
+    MF->>MF: start timer
+    MF->>RF: continue
+    alt rate limit exceeded
+        RF-->>MF: 429 + Retry-After
+        MF-->>C: 429 (counted in metrics)
+    else allowed
+        RF->>PS: forward(request)
+        PS->>LB: choose(excluding tried)
+        LB-->>PS: Backend A (healthy, not ejected, circuit allows)
+        PS->>CB: tryAcquirePermission()
+        CB-->>PS: yes
+        PS->>B1: HTTP request (X-Forwarded-For, X-Request-Id)
+        B1-->>PS: 500
+        PS->>CB: recordFailure()  (also passive health policy)
+        Note over PS: GET is idempotent and attempts < max:<br/>sleep random 0..backoff limit
+        PS->>LB: choose(excluding A)
+        LB-->>PS: Backend B
+        PS->>B2: HTTP request
+        B2-->>PS: 200
+        PS->>CB: recordSuccess()
+        PS-->>MF: 200 + X-Backend-Id B + X-Gateway-Attempts 2
+        MF->>MF: record status + latency
+        MF-->>C: 200
     end
 ```

@@ -1,7 +1,7 @@
 # Questions.md — interview question bank
 
 Grouped by angle: from "explain the project" down to "why is this one line written this way".
-Updated at every step; sections marked *(step N)* fill up when that step is built.
+Updated at every step. All sections are filled now; the original "(step N)" markers in headings only say when the topic was built.
 Answers are short on purpose. Say them in your own words; the details are in `backend.md`.
 
 **Contents**
@@ -21,6 +21,8 @@ Answers are short on purpose. Say them in your own words; the details are in `ba
 14. [Deployment and operations](#14-deployment-and-operations-step-9)
 15. [Scenario / debugging / "what if"](#15-scenario--debugging--what-if)
 16. [Scaling and future improvements](#16-scaling-and-future-improvements)
+17. [File-by-file quick reference](#17-file-by-file-quick-reference-explain-this-class)
+18. [Rapid fire](#18-rapid-fire-one-line-answers)
 
 ---
 
@@ -733,23 +735,77 @@ A: No port clashes on CI/parallel runs; stub ports are known only at runtime and
 ---
 
 ## 14. Deployment and operations (step 9)
-*(filled in step 9)*
 
----
+**Q: How did you deploy it?**
+A: EC2 t3.micro (1 GiB), Java 21 from Amazon Corretto, jars copied with `scp`, each process a **systemd** service running as a dedicated login-less user. Gateway on 8080 (public), three demo backends from one *template unit* `demo-backend@.service` (`demo-backend@8081`...), `-Xmx128m` per JVM. Security group opens only 8080 to the world and SSH from my IP.
+
+**Q: What does systemd give you over `nohup java -jar &`?**
+A: Start on boot, restart on crash (`Restart=on-failure`), logs in journald (`journalctl -u gateway`), resource limits, sandboxing (`NoNewPrivileges`, `ProtectSystem`), dependency ordering, one standard interface (`systemctl status/stop/restart`).
+
+**Q: What is a template unit (`demo-backend@.service`)?**
+A: One unit file that can be instantiated many times; the text after `@` is `%i`. I pass it to the jar as the port argument, so `enable --now demo-backend@8081 demo-backend@8082 demo-backend@8083` creates three services from one file.
+
+**Q: What does `SuccessExitStatus=143` mean?**
+A: When systemd stops a service it sends SIGTERM; the JVM then exits with 128+15 = 143. Without this setting systemd would mark every normal stop as failed.
+
+**Q: Why `-Xms` equal to `-Xmx`? Why SerialGC?**
+A: Fixed heap avoids resizing and makes memory use predictable on a small machine. SerialGC has one GC thread and the smallest footprint, fine for a 128 MB heap. For big heaps/latency goals I would use G1/ZGC.
+
+**Q: 128 MB heap on a 1 GB instance with four JVMs: will it fit?**
+A: Heap is only part: metaspace, code cache, thread stacks and native memory add on top, so RSS is larger than 128 MB. I measure with `ps -o rss` and `free -m`, cap metaspace/stack sizes, add a swap file as insurance and could run fewer backends. I do not claim a number I did not measure.
+
+**Q: How do you keep the admin API safe in production?**
+A: Static key from an environment file (mode 640, not in git), optional exact-IP allow list compared with the TCP peer address (not spoofable like a header), disabled when no key is configured, TLS in front, never exposing backend ports. Stronger: separate management port bound to a private interface, per-user auth, audit log.
+
+**Q: Why are secrets in an `EnvironmentFile` and not in `application.yml`?**
+A: The jar and repo must not contain secrets; the file is owned by root/group with 640, and Spring Boot maps environment variables to properties (`GATEWAY_ADMIN_APIKEY` → `gateway.admin.api-key`).
+
+**Q: How do you deploy a new version without downtime?**
+A: With one instance: a few seconds of restart. Zero downtime needs two gateway instances behind a load balancer and rolling restarts (drain, restart, health check, next). The gateway shuts down gracefully on SIGTERM.
+
+**Q: How would you monitor it?**
+A: `/admin/metrics` today; next export via Micrometer/Prometheus, alert on 5xx rate, p99, open circuits, ejected backends; journald logs shipped to CloudWatch.
+
+**Q: Why run the load tester on a different machine?**
+A: On the same t3.micro it competes for CPU/RAM with the gateway and measures itself. Also t3 CPU credits can throttle long tests, so I note instance type and duration with each result.
+
+**Q: How do you make the gateway itself highly available on AWS?**
+A: At least two gateway instances in different availability zones behind an ALB/NLB with health checks on the gateway; state shared only where needed (Redis for rate limits). The backends are registered through config/service discovery.
 
 ## 15. Scenario / debugging / "what if"
 
-**Q: A backend is killed mid-traffic. What happens (today)?**
-A: Step 1: requests routed to it get 502 until it is removed. After step 4/5: health checks and circuit breaker take it out of rotation and retries move idempotent requests to another backend.
+**Q: A backend is killed mid-traffic. What happens?**
+A: Requests routed to it fail first (502). Passive policy ejects it after 3 consecutive failures; GETs are retried on another backend so clients mostly never see it; its circuit may open; the active health check marks it UNHEALTHY after 3 failed pings; when it returns, 2 good pings bring it back. I verified this manually with real processes.
 
 **Q: Latency suddenly doubles. How do you investigate?**
-A: Use the request id to trace; check per-backend latency/`X-Backend-Id`; check for a slow backend, GC pauses, thread/connection saturation, timeouts. (Metrics from step 6.)
+A: Use the request id to trace one request; check `/admin/metrics` (p95/p99, per-backend counters, active connections, circuit/ejected states); compare backends by `X-Backend-Id`; check for a slow backend (least connections would route around it), GC pauses, thread/connection saturation, timeouts, retries multiplying load (`X-Gateway-Attempts`).
 
 **Q: 502 vs 503 vs 504?**
 A: 502 bad gateway: backend gave an invalid/no response (connection refused). 503 unavailable: the gateway has no backend to try. 504 gateway timeout: backend took too long.
 
 **Q: Memory grows over time. Why might that be?**
-A: Unbounded maps (e.g. per-IP limiter state without cleanup), leaked counters, large bodies. Step 2 adds idle-key cleanup.
+A: Unbounded maps (per-key limiter state without cleanup: handled by the cleanup task), leaked counters (handled by `finally`), big buffered bodies (1 MB cap), unbounded latency storage (histogram has fixed size), per-backend streak maps (pruned). Use a heap dump / `jcmd GC.class_histogram` to confirm.
+
+**Q: Every backend returns 500 for a while. What does the client see?**
+A: Each GET is tried up to 3 times (on different backends), the last 5xx is passed through; backends are ejected (at most 50% of the fleet), circuits open after the failure rate threshold, then clients get fast 503s until probes succeed.
+
+**Q: Two clients share one NAT IP. What is the effect?**
+A: They share one rate-limit bucket and one consistent-hash target. Use API keys to identify callers, or trust a proxy-supplied header only from trusted proxies.
+
+**Q: A client sends a 50 MB body. What happens?**
+A: The controller reads at most `max-request-body + 1` bytes and returns 413 without forwarding.
+
+**Q: What if the backend sends a redirect?**
+A: The gateway passes the 3xx through untouched (`followRedirects(NEVER)`); the client decides.
+
+**Q: What happens on gateway shutdown?**
+A: Spring Boot stops accepting new connections and the beans' destroy methods stop the scheduler threads (cleanup, health checker); health/cleanup threads are daemon threads anyway.
+
+**Q: The clock jumps (NTP) while the gateway runs?**
+A: Durations use monotonic `nanoTime`, so rate limiting, ejection deadlines and circuit cooldowns are unaffected. Only `uptime`/req-per-second slots use wall clock and would be briefly off.
+
+**Q: You added a backend at runtime; what do the strategies do?**
+A: `BackendRegistry.all()` returns a new immutable list; RR/WRR/LeastConnections read the snapshot on every call, consistent hashing notices the new list reference and rebuilds its ring.
 
 ---
 
@@ -763,3 +819,79 @@ A: Replace static `gateway.backends` with a registry (Consul/Eureka/Kubernetes e
 
 **Q: HTTPS?**
 A: Terminate TLS at the gateway (Spring Boot SSL bundles) or at an upstream LB; use HTTPS to backends by setting `https://` URLs.
+
+---
+
+## 17. File-by-file quick reference ("explain this class")
+
+For each file: what it is, the one thing to remember, and the question that is usually asked about it.
+
+| File | What it is / the thing to remember | Typical question |
+| --- | --- | --- |
+| `proxy/ProxyController` | servlet ⇄ records translation, body limit, request id | "why is there no business logic here?" |
+| `proxy/ProxyService` | the retry loop: choose → build → permission → attempt → report → backoff | "walk me through a failing request" |
+| `proxy/ProxyHeaders` | hop-by-hop + restricted header filtering | "why strip headers?" |
+| `proxy/ProxyException(+Handler)` | status-carrying exception → JSON | "why not return ResponseEntity from the service?" |
+| `lb/LoadBalancer` | the strategy interface | "which pattern, why Optional?" |
+| `lb/RoundRobinLoadBalancer` | `AtomicInteger` + `floorMod` | "what happens on overflow?" |
+| `lb/WeightedRoundRobinLoadBalancer` | nginx smooth algorithm, one `synchronized` block | "why a lock here?" |
+| `lb/LeastConnectionsLoadBalancer` | scans `activeConnections`, tie-break rotation | "what race does it have?" |
+| `lb/ConsistentHashLoadBalancer` | TreeMap ring, FNV-1a+mix hash, ring rebuilt on list-reference change | "virtual nodes? minimal movement?" |
+| `lb/LoadBalancerManager` | volatile active strategy | "how do you switch safely at runtime?" |
+| `lb/RequestContext` | immutable request info incl. excluded backends | "why a record?" |
+| `ratelimit/TokenBucketRateLimiter` | CAS on immutable `BucketState`, lazy refill, full-bucket cleanup | "why lock-free, what is ABA?" |
+| `ratelimit/SlidingWindowRateLimiter` | 2 counters, weighted estimate, exact Retry-After | "boundary burst?" |
+| `ratelimit/RateLimitFilter` | servlet filter, 429 + headers, key prefix | "filter vs interceptor?" |
+| `ratelimit/RateLimitManager` | build-validate-then-publish a new limiter | "how are limits changed at runtime?" |
+| `ratelimit/RateLimitCleanupTask` | daemon scheduler, try/catch | "why catch inside the task?" |
+| `health/Backend` | atomics + volatile; availability = healthy ∧ not ejected ∧ circuit allows | "which fields are shared and how are they protected?" |
+| `health/BackendRegistry` | immutable list in a volatile, synchronized writers | "why not ConcurrentHashMap/COW list?" |
+| `health/HealthChecker` | parallel pings, K/M hysteresis, thread-confined streaks | "why no lock around the HashMap?" |
+| `health/PassiveHealthPolicy` | N consecutive failures → eject; probation; max-ejection cap | "can it cause a total outage?" |
+| `health/HttpHealthProbe` | GET /health, 2xx within timeout | "what counts as healthy?" |
+| `resilience/CircuitBreaker` | state machine, ring-buffer window, per-backend lock, lock-free peek | "HALF_OPEN rules?" |
+| `resilience/RetryPolicy` | idempotent only, exponential backoff + full jitter | "thundering herd?" |
+| `metrics/LatencyHistogram` | fixed buckets of `LongAdder` | "histogram vs ring buffer?" |
+| `metrics/RecentRate` | slot-per-second ring for req/s | "how without a background thread?" |
+| `metrics/MetricsFilter` | measures status + latency of every /api request | "why a filter and why before the limiter?" |
+| `admin/AdminKeyFilter` | constant-time key compare, IP allow list, fail-closed | "timing attack?" |
+| `admin/AdminController` | thin mapping to managers | "where is the logic?" |
+| `config/GatewayProperties` | nested immutable records bound from YAML | "why records, what is `@DefaultValue`?" |
+| `config/GatewayConfig` | wires beans, converts properties to domain settings | "why not annotate the domain classes?" |
+| `common/TimeSource` | injectable clock | "how do you test time?" |
+| `demo-backend/DemoBackendApplication` | port from first CLI arg as a default property | "why did the port argument not work at first?" |
+| `load-tester/LoadTestRunner` | N virtual threads, thread-confined stats, merge at the end | "why no atomics?" |
+
+## 18. Rapid fire (one-line answers)
+
+- **Why Java 21?** LTS with virtual threads, records, switch expressions, `Thread.sleep(Duration)`.
+- **Virtual thread vs reactive?** Blocking style, same scalability for I/O-bound work.
+- **`LongAdder` vs `AtomicLong`?** Adder for write-heavy counters read rarely.
+- **CAS?** Compare-and-swap, the lock-free primitive behind atomics.
+- **ABA?** A→B→A hides a change; immutable new objects avoid it.
+- **Why `volatile`?** Visibility across threads for single reads/writes, not for `x++`.
+- **Happens-before for `Future.get()`?** Everything the task did is visible to the caller after `get()`.
+- **`ConcurrentHashMap.computeIfAbsent`?** Atomic per key, creates the value once.
+- **Round robin overflow?** `Math.floorMod`.
+- **Smooth WRR sequence for 5,1,1?** A A B A C A A.
+- **Why virtual nodes?** Even spread and graceful removal.
+- **Token bucket vs sliding window?** Burst-friendly vs strict per-window.
+- **Boundary burst?** Fixed windows allow 2× the limit across the boundary.
+- **429 vs 503?** Client is too fast vs service cannot serve.
+- **502 / 503 / 504?** Bad answer or unreachable / no backend / timeout.
+- **Circuit states?** CLOSED, OPEN, HALF_OPEN.
+- **Why jitter?** Break synchronized retry waves.
+- **Which methods are idempotent?** GET, HEAD, PUT, DELETE (and OPTIONS); not POST/PATCH.
+- **Active vs passive checks?** Pings vs watching real traffic.
+- **Flapping?** Up/down oscillation; fixed by K-in-a-row and M-in-a-row thresholds.
+- **Why cap ejections?** A partial outage must not become a total one.
+- **Why constant-time compare?** Prevents key recovery by timing.
+- **Why fail closed for an empty admin key?** Forgetting config must not open the admin API.
+- **`@ConfigurationProperties` + records?** Immutable typed config, fail fast on bad values.
+- **Boot 4 starter name?** `spring-boot-starter-webmvc`.
+- **Boot 4 JSON library?** Jackson 3 (`tools.jackson`).
+- **Hop-by-hop headers?** Per-connection headers a proxy must not forward.
+- **Why not stream bodies?** Simplicity and retries; cost is memory (1 MB cap).
+- **Distributed rate limit?** Redis + atomic Lua script.
+- **Single point of failure?** Run several gateways behind a load balancer.
+- **How do you prove thread safety?** Reasoning (immutable state, CAS, confinement) plus 100-thread tests that assert exact totals.

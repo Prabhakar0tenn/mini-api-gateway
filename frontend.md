@@ -251,6 +251,13 @@ curl.exe -s -X PUT -H "X-Admin-Key: dev-admin-key" -H "Content-Type: application
 `GET /admin/config` now returns `{"loadBalancer":"...","rateLimit":{"algorithm":"...","capacity":..,"refillPerSecond":..,"windowLimit":..,"windowSeconds":..}}`.
 Switching or changing limits resets all counters.
 
+## Step 9 contract: deployed system
+
+- Public: only `http://<host>:8080/api/**`. Backends 8081-8083 are private. Admin: `/admin/**` with `X-Admin-Key`, and (if configured) only from `gateway.admin.allowed-ips`.
+- Admin answers: `401` wrong/missing key, `403` admin disabled or caller address not allowed.
+- Server-side deployment (systemd, memory flags, checklist): [docs/deployment.md](docs/deployment.md).
+- The README has the benchmark table to fill in and the "how to measure" column.
+
 ## Demo backend contract (direct, ports 8081-8083)
 
 | Endpoint | Behaviour |
@@ -268,6 +275,7 @@ Start an instance: `java -jar demo-backend\target\demo-backend-0.0.1-SNAPSHOT.ja
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `gateway.admin.api-key` | dev-admin-key | value required in `X-Admin-Key`; empty disables the admin API |
+| `gateway.admin.allowed-ips` | (empty) | optional exact client IPs allowed to call `/admin`; empty = no IP restriction |
 | `gateway.proxy.connect-timeout` | 2s | TCP connect timeout to backend |
 | `gateway.proxy.request-timeout` | 10s | whole request timeout |
 | `gateway.proxy.max-request-body` | 1MB | larger → 413 |

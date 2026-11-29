@@ -94,8 +94,16 @@ public record GatewayProperties(
         }
     }
 
-    /** Empty key = admin API disabled (every /admin request gets 403). */
-    public record Admin(@DefaultValue("") String apiKey) {
+    /**
+     * @param apiKey     empty = admin API disabled (every /admin request gets 403)
+     * @param allowedIps optional exact IP addresses allowed to call /admin (compared with the TCP peer address,
+     *                   which a client cannot fake like a header). Empty = no IP restriction.
+     */
+    public record Admin(@DefaultValue("") String apiKey, List<String> allowedIps) {
+
+        public Admin {
+            allowedIps = allowedIps == null ? List.of() : List.copyOf(allowedIps);
+        }
     }
 
     public record BackendEntry(String url, @DefaultValue("1") int weight) {

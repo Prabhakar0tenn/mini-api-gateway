@@ -712,4 +712,64 @@ Same principle as the token bucket: when `now - windowIndex >= 2` both counters 
 - The estimate assumes the previous window's requests were evenly distributed (approximation; the exact alternative stores every timestamp).
 - Per instance, like the token bucket. A distributed version would keep the two counters in Redis and update them atomically with a Lua script.
 
+## Step 9 — README, deployment notes, admin IP allow list
+
+**Branch:** `step-9-readme-deploy` (created from step 8)
+
+### What was built
+
+```text
+README.md                         features, Mermaid architecture, request walk-through, how to run, test map,
+                                  benchmark table with EMPTY result cells, design summary, limitations, resume bullet
+docs/deployment.md                EC2 t3.micro guide: security group, Java 21, service user, scp, env file, systemd,
+                                  memory notes, verification checklist, operations
+deploy/systemd/gateway.service    gateway unit (-Xms128m -Xmx128m, SerialGC, hardening)
+deploy/systemd/demo-backend@.service   template unit: demo-backend@8081, @8082, @8083
+deploy/gateway.env.example        secrets/overrides for /etc/mini-gateway/gateway.env
+docs/design.md                    final request-flow diagram with all protections
+admin/AdminKeyFilter              + optional IP allow list (gateway.admin.allowed-ips)
+```
+
+### Design choices and reasoning
+
+**Admin IP allow list (small addition needed by the deployment story)**
+The original brief says "API key or IP restriction", and on EC2 the admin API shares port 8080 with the public proxy so the security group cannot hide it. `gateway.admin.allowed-ips` is an optional exact-match list compared with `request.getRemoteAddr()` (the TCP peer, which cannot be forged like `X-Forwarded-For`). Empty list = no IP restriction (key still required). Order of checks: disabled → 403, wrong network address → 403, wrong key → 401. Behind a load balancer the peer is the balancer's address, so there the restriction belongs to the balancer/security group instead (documented in the deployment guide).
+
+**systemd units**
+- Dedicated login-less user (`minigw`), `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=full`, `ProtectHome`: if the process is compromised it can do little else.
+- `SuccessExitStatus=143`: the JVM exits with 128+SIGTERM(15) when stopped by systemd; this is a normal stop.
+- `Restart=on-failure`: crash recovery. `LimitNOFILE=65535`: many connections need many file descriptors.
+- Secrets come from `EnvironmentFile=/etc/mini-gateway/gateway.env` (root:minigw, mode 640), never from the jar or git. Spring Boot maps `GATEWAY_ADMIN_APIKEY` to `gateway.admin.api-key`.
+- No `After=` on the backends: the active health check already makes start order irrelevant.
+- One template unit `demo-backend@.service`: `%i` (the text after `@`) is passed to the jar as the port argument, which is exactly how the demo backend reads its port.
+
+**JVM flags: `-Xms128m -Xmx128m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -Xss512k`**
+Fixed heap, smallest GC, capped non-heap. The guide is explicit that the heap is only part of the process memory and tells the reader to *measure* (`ps -o rss`, `free -m`) instead of trusting a guess, and suggests swap as insurance.
+
+**README benchmark table has empty result cells by design**
+The brief says not to invent performance numbers. Each row says *how* to measure it (including that the consistent-hash movement percentage is printed by `ConsistentHashLoadBalancerTest`). The rows match the "numbers for the resume" list in context.md.
+
+**Honest deployment status**
+`docs/deployment.md` states that the steps were written to match the project but not yet executed on a real instance, and ends with a verification checklist. Update it after the first real deployment.
+
+### Tests added
+
+`AdminIpRestrictionIntegrationTest` (right key, wrong address → 403) and `AdminIpAllowedIntegrationTest` (allowed loopback address still needs the key: 401 for a wrong one).
+
+### Final status
+
+| Step | Branch | Content |
+| --- | --- | --- |
+| 1 | `step-1-skeleton-proxy-roundrobin` | multi-module skeleton, demo backend, proxy core, round robin |
+| 2 | `step-2-ratelimit-tokenbucket` | token bucket, rate limit filter, cleanup, tests |
+| 3 | `step-3-lb-algorithms` | weighted RR, least connections, consistent hash |
+| 4 | `step-4-health-checks` | registry, active + passive health checks, run scripts |
+| 5 | `step-5-circuit-breaker-retry` | circuit breaker, retry/backoff/jitter, ejection cap |
+| 6 | `step-6-metrics-admin` | metrics, histogram, admin API |
+| 7 | `step-7-load-tester` | load tester module |
+| 8 | `step-8-sliding-window` | sliding window limiter, runtime switching |
+| 9 | `step-9-readme-deploy` | README, deployment, admin IP allow list |
+
+Each branch starts from the previous one (stacked), so the PR for step N shows only the changes of step N.
+
 <!-- APPEND-NEXT-STEP -->

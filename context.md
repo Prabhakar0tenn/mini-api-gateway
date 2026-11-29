@@ -118,14 +118,16 @@ Resume bullet template (`[ ]` mein apne asli numbers daalo):
 
 ## 10. Final checklist
 
-- [ ] Proxy end-to-end chal raha hai (3 backends)
-- [ ] 4 LB algorithms + unit tests
-- [ ] 2 rate limiters + concurrency test
-- [ ] Health check + circuit breaker, demo mein backend kill karke dikhao
-- [ ] Metrics + admin API
-- [ ] Load test table README mein
-- [ ] EC2 pe live, public URL README mein
-- [ ] Architecture diagram + demo GIF
+Status after the 9 build steps (see `backend.md` for the evidence of each item):
+
+- [x] Proxy end-to-end chal raha hai (3 backends): verified with real processes
+- [x] 4 LB algorithms + unit tests
+- [x] 2 rate limiters + concurrency tests
+- [x] Health check + circuit breaker, demo mein backend kill karke dikhao (`scripts\stop-local.ps1 -Port 8082`)
+- [x] Metrics + admin API
+- [ ] Load test table README mein (tool ready, **numbers tumhe khud measure karne hain**)
+- [ ] EC2 pe live, public URL README mein (guide: `docs/deployment.md`, abhi real instance pe run nahi hua)
+- [ ] Architecture diagram (README mein hai) + demo GIF (khud record karo)
 
 ---
 

@@ -1,0 +1,27 @@
+[Unit]
+Description=Mini API Gateway demo backend on port %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=minigw
+Group=minigw
+WorkingDirectory=/opt/mini-gateway
+
+# %i is the part after "@" in the service name, so "demo-backend@8081" runs the jar with argument 8081,
+# which the demo backend uses as its port. One template file = as many instances as you enable.
+ExecStart=/usr/bin/java -Xms128m -Xmx128m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -Xss512k \
+    -jar /opt/mini-gateway/demo-backend.jar %i
+
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

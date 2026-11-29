@@ -1,0 +1,38 @@
+[Unit]
+Description=Mini API Gateway
+Documentation=https://github.com/Prabhakar0tenn/mini-api-gateway
+# Health checks make start order irrelevant: the gateway simply waits until backends answer /health.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=minigw
+Group=minigw
+WorkingDirectory=/opt/mini-gateway
+
+# Secrets and overrides live outside the jar, readable only by root and the service user.
+EnvironmentFile=/etc/mini-gateway/gateway.env
+
+# -Xms = -Xmx: fixed heap, no resizing surprises on a 1 GB machine.
+# SerialGC: single GC thread, smallest footprint for a tiny heap.
+# MaxMetaspaceSize / Xss: cap the non-heap memory too. The JVM uses more than just the heap.
+ExecStart=/usr/bin/java -Xms128m -Xmx128m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -Xss512k \
+    -jar /opt/mini-gateway/gateway.jar
+
+# The JVM exits with 143 when systemd stops it with SIGTERM. That is a normal stop, not a failure.
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+
+# Many client connections need many file descriptors.
+LimitNOFILE=65535
+
+# Basic hardening: the service cannot gain privileges or write to the system.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

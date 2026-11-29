@@ -103,6 +103,8 @@ class ConsistentHashLoadBalancerTest {
         }
         // Ideal movement is 1/4 = 25%. Plain "hash % N" would move about 75% of keys.
         double movedShare = moved / (double) KEYS;
+        System.out.printf("Consistent hashing: %.1f%% of %d keys moved when a 4th backend was added (ideal 25%%)%n",
+                movedShare * 100, KEYS);
         assertThat(movedShare).isBetween(0.10, 0.40);
     }
 

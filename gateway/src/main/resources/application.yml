@@ -13,6 +13,9 @@ gateway:
     # Sent by operators in the X-Admin-Key header. DEV DEFAULT: override it (env var GATEWAY_ADMIN_APIKEY)
     # anywhere that is not your own laptop. An empty value disables the admin API.
     api-key: dev-admin-key
+    # Optional: only these client IP addresses may call /admin (exact match), e.g. [203.0.113.7, 127.0.0.1].
+    # Empty = no IP restriction (the key is still required). Env: GATEWAY_ADMIN_ALLOWEDIPS=203.0.113.7,127.0.0.1
+    allowed-ips: []
   proxy:
     connect-timeout: 2s
     request-timeout: 10s

@@ -3,6 +3,7 @@ package com.prabhakar.gateway.admin;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,10 +31,12 @@ public class AdminKeyFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(AdminKeyFilter.class);
 
     private final byte[] expectedKey;
+    private final Set<String> allowedIps;
 
     public AdminKeyFilter(GatewayProperties properties) {
         String key = properties.admin().apiKey();
         this.expectedKey = key == null ? new byte[0] : key.getBytes(StandardCharsets.UTF_8);
+        this.allowedIps = Set.copyOf(properties.admin().allowedIps());
         if (expectedKey.length == 0) {
             log.warn("gateway.admin.api-key is empty: the admin API is DISABLED");
         }
@@ -49,6 +52,11 @@ public class AdminKeyFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         if (expectedKey.length == 0) {
             reject(response, 403, "Admin API is disabled (no gateway.admin.api-key configured)");
+            return;
+        }
+        // Optional network restriction. getRemoteAddr() is the TCP peer, not a header, so it cannot be spoofed.
+        if (!allowedIps.isEmpty() && !allowedIps.contains(request.getRemoteAddr())) {
+            reject(response, 403, "Admin API is not available from this address");
             return;
         }
         String provided = request.getHeader("X-Admin-Key");
