@@ -10,7 +10,7 @@ GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every ste
 | Health checks (active + passive) | 4 | done |
 | Circuit breaker + retry | 5 | done |
 | Metrics + admin API | 6 | done |
-| Load tester | 7 | planned |
+| Load tester | 7 | done |
 | Sliding window limiter | 8 | planned |
 
 ---
@@ -571,6 +571,71 @@ flowchart LR
     end
     P([p99?]) --> W[walk buckets adding counts<br/>until count >= ceil 0.99 x total]
     W --> U[return that bucket's upper bound]
+```
+
+## 3g. LLD — load tester (step 7)
+
+```mermaid
+classDiagram
+    class LoadTester {
+        +main(args)
+    }
+    class LoadTestConfig {
+        <<record>>
+        URI target
+        int concurrency
+        Duration duration
+        String apiKey
+        +parse(args) LoadTestConfig
+    }
+    class LoadTestRunner {
+        -HttpClient client
+        +run(config) LoadTestResult
+        -work(request, deadline) WorkerStats
+    }
+    class WorkerStats {
+        <<thread-confined>>
+        long success
+        long rateLimited
+        long serverErrors
+        long networkErrors
+        long[] latencies
+    }
+    class LoadTestResult {
+        <<record>>
+        +total() long
+        +errors() long
+        +requestsPerSecond() double
+    }
+    class Percentiles {
+        +nearestRank(sorted, p) long
+    }
+    class ReportFormatter {
+        +format(config, result) String
+    }
+    LoadTester --> LoadTestConfig
+    LoadTester --> LoadTestRunner
+    LoadTester --> ReportFormatter
+    LoadTestRunner --> WorkerStats : one per virtual thread
+    LoadTestRunner ..> LoadTestResult : merges into
+    ReportFormatter --> Percentiles
+    ReportFormatter --> LoadTestResult
+```
+
+```mermaid
+sequenceDiagram
+    participant M as main thread
+    participant W as N virtual threads
+    participant G as Gateway :8080
+    M->>W: start N workers (deadline = now + duration)
+    loop until deadline
+        W->>G: GET url (X-API-Key optional)
+        G-->>W: status (2xx / 429 / 5xx) or IO error
+        W->>W: update own WorkerStats, store latency if 2xx
+    end
+    W-->>M: WorkerStats (via Future.get)
+    M->>M: merge counters, concatenate and sort latencies
+    M->>M: print table (nearest-rank p50 / p95 / p99)
 ```
 
 ## 4. Request flow (steps 1 and 2)

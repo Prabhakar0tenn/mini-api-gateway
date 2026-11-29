@@ -571,4 +571,76 @@ Sample of real output from a local run (30 requests through 3 demo backends; val
 - Metrics are process-local and not exported to Prometheus; no per-route breakdown.
 - Admin auth is a single shared key (no users, roles or key rotation).
 
+## Step 7 — Load tester module
+
+**Branch:** `step-7-load-tester` (created from step 6)
+
+### What was built
+
+```text
+load-tester/ (plain Java 21, no Spring, only JUnit for tests)
+  LoadTester         main(): parse args, run, print table; exit code 2 + usage on bad arguments
+  LoadTestConfig     record: url, concurrency, duration (30 | 30s | 2m), optional api key; parse() + validation
+  LoadTestRunner     N virtual threads, each loops "send GET, record outcome" until the deadline
+  LoadTestResult     counts per category + sorted 2xx latencies; total(), errors(), requestsPerSecond()
+  Percentiles        nearest-rank percentile on a sorted array
+  ReportFormatter    the printed table
+pom: maven-jar-plugin sets Main-Class, so "java -jar" works (no fat jar needed: JDK classes only)
+```
+
+### Design choices and reasoning
+
+**Virtual threads, one per simulated client**
+Each client sends a request, waits for the response, sends the next: it spends nearly all its time blocked on I/O. Virtual threads make hundreds or thousands of such blocked clients cheap, and the code stays a simple loop (no async callbacks). `Executors.newVirtualThreadPerTaskExecutor()` in try-with-resources waits for all workers.
+
+**Closed-loop load model (what it does and does not measure)**
+Each worker waits for its response before sending the next request, so the offered load adapts to how fast the system answers. That measures *maximum sustainable throughput at a given concurrency* well. It underestimates tail latency when a server stalls ("coordinated omission"): while a worker waits on a stalled request it is not sending the requests that would also have been delayed. An open-loop tester (fixed arrival rate) avoids that. I mention this limitation in the README rather than hide it.
+
+**No shared mutable state between workers**
+Each worker owns a `WorkerStats` object (plain `long` counters and a growable `long[]` of latencies). Only that worker's thread touches it, so there are no atomics or locks that could slow the load generator itself, and nothing to contend on. The main thread merges the stats after `Future.get()` (which gives the happens-before ordering that makes the plain fields visible). Latencies are merged and sorted once at the end.
+
+**Exact percentiles (nearest rank), not a histogram**
+The client can afford to keep every latency (8 bytes per successful request; 3 million requests is about 24 MB), so p50/p95/p99 are exact. Nearest-rank: the value at position `ceil(p/100 * n)` of the sorted array. This complements the gateway's bucketed server-side percentiles (step 6).
+
+**Latency is reported for 2xx responses only**
+429s are rejected instantly and 5xx/connection errors may be instantly fast or very slow; mixing them in would make the percentiles meaningless (for example a rate-limit test would show absurdly low latency). The table says "(2xx only)" explicitly.
+
+**Result categories**
+2xx success · 429 rate limited · other 4xx · 5xx · no response (connection refused/reset/timeout). *Errors* = 5xx + no response. 429 is deliberately **not** an error: it is the gateway doing its job. Good for the benchmark "how many requests did the rate limiter correctly block".
+
+**Measured duration, not requested duration**
+Workers stop starting new requests at the deadline, but requests already in flight finish, so the measured time is slightly longer than requested. Requests/sec uses the measured time (`total / elapsed`), which is the honest number.
+
+**Shared `HttpClient`, HTTP/1.1, no redirects**
+`HttpClient` is thread-safe and pools connections, so one instance serves all workers. The `HttpRequest` is immutable and shared too. HTTP/1.1 matches what the gateway uses to its backends and avoids h2c upgrade effects.
+
+**Small, dependency-free module**
+Only JDK classes at runtime, JUnit for tests. Argument parsing is hand-written (3 positional arguments) instead of pulling in a CLI library.
+
+### How to use
+
+```powershell
+.\mvnw.cmd clean package -DskipTests
+.\scripts\run-local.ps1                                    # backends + gateway
+java -jar load-tester\target\load-tester-0.0.1-SNAPSHOT.jar http://localhost:8080/api/hello 50 30s
+java -jar load-tester\target\load-tester-0.0.1-SNAPSHOT.jar http://localhost:8080/api/hello 50 30s my-api-key
+```
+
+Tip for throughput tests: the default rate limit is 50 requests/s per client, so raise it first
+(`PUT /admin/ratelimit` with a big capacity and refill, see frontend.md) or you will mostly measure 429s.
+To measure the rate limiter itself, leave the default and read the "Rate limited (429)" row.
+
+### Tests
+
+| Test | What it proves |
+| --- | --- |
+| `LoadTestConfigTest` | arguments, optional key, duration units (30 / 30s / 2m), all kinds of bad input rejected |
+| `PercentilesAndReportTest` | nearest-rank p50/p95/p99 on 1..100 ms, empty/single arrays, 429 is not an error, report contains every required row |
+| `LoadTestRunnerTest` (real server, 1 s runs) | 200 → success + latencies recorded and sorted; 429 → counted as rate limited, no latencies; 503 → errors; closed port → network errors; X-API-Key header is sent |
+
+### Known limitations
+
+- GET only, one URL, no ramp-up/warm-up phase, no open-loop (fixed rate) mode.
+- First seconds include JVM/JIT warm-up of both the tester and the gateway. For benchmark tables run a short warm-up first and then the measured run.
+
 <!-- APPEND-NEXT-STEP -->

@@ -642,7 +642,33 @@ A: First arg is parsed in `main` and set as a *default property*. Pitfall found:
 **Q: Why `ThreadLocalRandom` in `/api/fail`?**
 A: No shared state between threads, so no contention.
 
-*(Load tester questions in step 7.)*
+### Load tester (step 7)
+**Q: Why virtual threads in the load tester?**
+A: Each simulated client mostly waits for a response. Virtual threads make thousands of blocked clients cheap and keep the code a plain loop (no callbacks, no thread pool sizing).
+
+**Q: Closed-loop vs open-loop load generation?**
+A: Closed-loop (mine): each client waits for its response before sending the next, so offered load adapts to server speed; great for max sustainable throughput. Open-loop: requests are sent at a fixed arrival rate regardless of responses; better for latency under a given load. Closed-loop suffers from *coordinated omission*: when the server stalls, the stalled clients stop generating requests, so the tail latency looks better than it would for real users. I state this limitation.
+
+**Q: How do you avoid the load generator itself being the bottleneck?**
+A: Each worker owns its stats (thread-confined plain fields, no atomics/locks), the `HttpClient` and request are shared and thread-safe, and merging/sorting happens once at the end. Also run the tester on a different machine than the gateway for real benchmarks.
+
+**Q: How are percentiles calculated?**
+A: Keep every 2xx latency, sort once, nearest-rank: value at index `ceil(p/100 × n)` (1-based). Exact, unlike the gateway's histogram buckets.
+
+**Q: Why report latency for 2xx only?**
+A: 429s and errors are often instant (or instantly failing) and would pull percentiles down; the table says it explicitly.
+
+**Q: Is 429 an error?**
+A: No. It means the rate limiter worked. Errors are 5xx and no-response. That is what lets me report "limit 50/s, sent N, correctly blocked M".
+
+**Q: Why measure elapsed time instead of using the requested duration?**
+A: Requests in flight at the deadline still complete; dividing by measured time gives an honest requests/second.
+
+**Q: How would you do a proper benchmark with this tool?**
+A: Warm up first (JIT), run on a separate machine, raise the rate limit, run each load-balancing algorithm several times, record median and spread, note hardware and JVM flags (`-Xmx128m`), and never publish a number I cannot reproduce.
+
+**Q: What does `maven-jar-plugin` Main-Class do?**
+A: Writes the manifest entry so `java -jar load-tester.jar` finds `LoadTester.main`. No Spring Boot repackaging is needed because the tool only uses JDK classes.
 
 ---
 

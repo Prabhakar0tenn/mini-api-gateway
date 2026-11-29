@@ -182,6 +182,49 @@ curl.exe -s @h -X PUT -d '{\"capacity\":5,\"refillPerSecond\":1}' http://localho
 
 The admin API is not rate limited. Do not expose it publicly: restrict the port/path with a security group and use TLS in front (see deployment notes in step 9).
 
+## Step 7 contract: the load tester (command line tool)
+
+```text
+java -jar load-tester\target\load-tester-0.0.1-SNAPSHOT.jar <url> <concurrency> <duration> [api-key]
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `url` | full URL called with GET, e.g. `http://localhost:8080/api/hello` |
+| `concurrency` | parallel clients (virtual threads), e.g. `50` |
+| `duration` | `30` (seconds), `30s` or `2m` |
+| `api-key` | optional; sent as `X-API-Key` (so the rate limiter uses it as the caller identity) |
+
+Prints a table (the numbers below are placeholders for the layout, not results):
+
+```text
+----------------------------------------------
+Target                       http://localhost:8080/api/hello
+Concurrency                  50
+Duration (measured)          30.01 s
+----------------------------------------------
+Total requests               ...
+Requests/sec                 ...
+Successful (2xx)             ...
+Rate limited (429)           ...
+Other 4xx                    ...
+Errors (5xx + no response)   ...
+----------------------------------------------
+Latency p50 (2xx only)       ... ms
+Latency p95 (2xx only)       ... ms
+Latency p99 (2xx only)       ... ms
+Latency max (2xx only)       ... ms
+----------------------------------------------
+```
+
+Bad arguments print the usage text and exit with code 2.
+Remember: the default per-client rate limit is 100 burst / 50 per second. For a throughput test raise it first:
+
+```powershell
+curl.exe -s -X PUT -H "X-Admin-Key: dev-admin-key" -H "Content-Type: application/json" `
+  -d '{\"capacity\":1000000,\"refillPerSecond\":1000000}' http://localhost:8080/admin/ratelimit
+```
+
 ## Demo backend contract (direct, ports 8081-8083)
 
 | Endpoint | Behaviour |
