@@ -165,6 +165,27 @@ class AdminApiIntegrationTest {
     }
 
     @Test
+    void switchesToTheSlidingWindowAlgorithmAtRuntime() throws Exception {
+        try {
+            HttpResponse<String> switched = admin("PUT", "/admin/ratelimit",
+                    "{\"algorithm\":\"SLIDING_WINDOW\",\"windowLimit\":2,\"windowSeconds\":60}");
+            assertThat(switched.statusCode()).isEqualTo(200);
+            assertThat(switched.body()).contains("\"algorithm\":\"SLIDING_WINDOW\"").contains("\"windowLimit\":2")
+                    .contains("\"windowSeconds\":60.0");
+
+            assertThat(proxy("sliding-client").statusCode()).isEqualTo(200);
+            assertThat(proxy("sliding-client").statusCode()).isEqualTo(200);
+            assertThat(proxy("sliding-client").statusCode()).isEqualTo(429);
+
+            assertThat(admin("PUT", "/admin/ratelimit", "{\"windowSeconds\":0.0001}").statusCode()).isEqualTo(400);
+            assertThat(admin("PUT", "/admin/ratelimit", "{\"algorithm\":\"LEAKY_BUCKET\"}").statusCode())
+                    .isEqualTo(400);
+        } finally {
+            admin("PUT", "/admin/ratelimit", "{\"algorithm\":\"TOKEN_BUCKET\",\"capacity\":1000,\"refillPerSecond\":1000}");
+        }
+    }
+
+    @Test
     void metricsReportTrafficLatencyAndPerBackendStats() throws Exception {
         long before = number(admin("GET", "/admin/metrics", null).body(), "totalRequests");
 

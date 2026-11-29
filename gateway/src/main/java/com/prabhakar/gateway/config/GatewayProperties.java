@@ -45,10 +45,14 @@ public record GatewayProperties(
             @DefaultValue("true") boolean enabled,
             @DefaultValue("TOKEN_BUCKET") RateLimitAlgorithm algorithm,
             @DefaultValue TokenBucket tokenBucket,
+            @DefaultValue SlidingWindow slidingWindow,
             @DefaultValue("60s") Duration cleanupInterval) {
     }
 
     public record TokenBucket(@DefaultValue("100") long capacity, @DefaultValue("50") double refillPerSecond) {
+    }
+
+    public record SlidingWindow(@DefaultValue("100") long limit, @DefaultValue("1s") Duration window) {
     }
 
     public record Health(@DefaultValue Active active, @DefaultValue Passive passive) {

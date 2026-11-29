@@ -43,7 +43,8 @@ public class GatewayConfig {
     public RateLimitManager rateLimitManager(GatewayProperties props, TimeSource timeSource) {
         GatewayProperties.RateLimit rl = props.rateLimit();
         RateLimitSettings settings = new RateLimitSettings(rl.algorithm(),
-                rl.tokenBucket().capacity(), rl.tokenBucket().refillPerSecond());
+                rl.tokenBucket().capacity(), rl.tokenBucket().refillPerSecond(),
+                rl.slidingWindow().limit(), rl.slidingWindow().window());
         return new RateLimitManager(settings, timeSource);
     }
 

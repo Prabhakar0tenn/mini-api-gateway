@@ -225,6 +225,32 @@ curl.exe -s -X PUT -H "X-Admin-Key: dev-admin-key" -H "Content-Type: application
   -d '{\"capacity\":1000000,\"refillPerSecond\":1000000}' http://localhost:8080/admin/ratelimit
 ```
 
+## Step 8 contract: choosing the rate-limit algorithm
+
+`gateway.rate-limit.algorithm` (or at runtime `PUT /admin/ratelimit`):
+
+| Algorithm | Meaning for a client |
+| --- | --- |
+| `TOKEN_BUCKET` | bursts up to `capacity` requests are fine, then `refill-per-second` requests/s on average |
+| `SLIDING_WINDOW` | at most `limit` requests in any window of length `window` (counted with a weighted previous+current window), no bursts above the limit |
+
+Rejections are identical for both: `429`, `Retry-After`, `X-RateLimit-Limit` (capacity or window limit), `X-RateLimit-Remaining: 0`.
+For the sliding window `Retry-After` is the computed time until a request would be allowed again.
+
+Runtime change examples (all fields optional, missing = unchanged):
+
+```powershell
+curl.exe -s -X PUT -H "X-Admin-Key: dev-admin-key" -H "Content-Type: application/json" `
+  -d '{\"algorithm\":\"SLIDING_WINDOW\",\"windowLimit\":20,\"windowSeconds\":10}' http://localhost:8080/admin/ratelimit
+curl.exe -s -X PUT -H "X-Admin-Key: dev-admin-key" -H "Content-Type: application/json" `
+  -d '{\"algorithm\":\"TOKEN_BUCKET\",\"capacity\":100,\"refillPerSecond\":50}' http://localhost:8080/admin/ratelimit
+1..25 | % { curl.exe -s -o NUL -w "%{http_code} " http://localhost:8080/api/hello }    # with window limit 20: 200 x20 then 429
+```
+
+`PUT /admin/ratelimit` body fields: `algorithm`, `capacity`, `refillPerSecond`, `windowLimit`, `windowSeconds` (may be fractional, minimum 0.001).
+`GET /admin/config` now returns `{"loadBalancer":"...","rateLimit":{"algorithm":"...","capacity":..,"refillPerSecond":..,"windowLimit":..,"windowSeconds":..}}`.
+Switching or changing limits resets all counters.
+
 ## Demo backend contract (direct, ports 8081-8083)
 
 | Endpoint | Behaviour |
@@ -248,8 +274,10 @@ Start an instance: `java -jar demo-backend\target\demo-backend-0.0.1-SNAPSHOT.ja
 | `gateway.load-balancing.algorithm` | ROUND_ROBIN | active algorithm at startup |
 | `gateway.load-balancing.virtual-nodes` | 100 | consistent hash: ring points per backend |
 | `gateway.rate-limit.enabled` | true | turn the limiter on/off |
+| `gateway.rate-limit.algorithm` | TOKEN_BUCKET | `TOKEN_BUCKET` or `SLIDING_WINDOW` |
 | `gateway.rate-limit.token-bucket.capacity` | 100 | max burst per key |
 | `gateway.rate-limit.token-bucket.refill-per-second` | 50 | sustained rate per key |
+| `gateway.rate-limit.sliding-window.limit` / `window` | 100 / 1s | max requests per window per key |
 | `gateway.rate-limit.cleanup-interval` | 60s | how often idle keys are dropped |
 | `gateway.health.active.enabled` | true | scheduled pings on/off |
 | `gateway.health.active.interval` / `timeout` | 5s / 1s | ping period / per-ping timeout |

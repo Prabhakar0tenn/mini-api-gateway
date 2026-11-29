@@ -1,5 +1,6 @@
 package com.prabhakar.gateway.admin;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -75,7 +76,8 @@ public class AdminController {
     public ConfigView config() {
         RateLimitSettings s = rateLimits.settings();
         return new ConfigView(loadBalancers.activeAlgorithm().name(),
-                new RateLimitView(s.algorithm().name(), s.capacity(), s.refillPerSecond()));
+                new RateLimitView(s.algorithm().name(), s.capacity(), s.refillPerSecond(), s.windowLimit(),
+                        s.window().toMillis() / 1000.0));
     }
 
     @PutMapping("/lb")
@@ -90,10 +92,15 @@ public class AdminController {
     @PutMapping("/ratelimit")
     public ConfigView updateRateLimit(@RequestBody UpdateRateLimitRequest request) {
         RateLimitSettings current = rateLimits.settings();
+        Duration window = request.windowSeconds() != null
+                ? Duration.ofMillis(Math.round(request.windowSeconds() * 1000))
+                : current.window();
         RateLimitSettings updated = new RateLimitSettings(
                 request.algorithm() != null ? request.algorithm() : current.algorithm(),
                 request.capacity() != null ? request.capacity() : current.capacity(),
-                request.refillPerSecond() != null ? request.refillPerSecond() : current.refillPerSecond());
+                request.refillPerSecond() != null ? request.refillPerSecond() : current.refillPerSecond(),
+                request.windowLimit() != null ? request.windowLimit() : current.windowLimit(),
+                window);
         // Throws IllegalArgumentException (-> 400) for invalid numbers and leaves the old limiter untouched.
         rateLimits.reconfigure(updated);
         return config();

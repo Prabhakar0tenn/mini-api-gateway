@@ -11,7 +11,7 @@ GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every ste
 | Circuit breaker + retry | 5 | done |
 | Metrics + admin API | 6 | done |
 | Load tester | 7 | done |
-| Sliding window limiter | 8 | planned |
+| Sliding window limiter | 8 | done |
 
 ---
 
@@ -636,6 +636,61 @@ sequenceDiagram
     W-->>M: WorkerStats (via Future.get)
     M->>M: merge counters, concatenate and sort latencies
     M->>M: print table (nearest-rank p50 / p95 / p99)
+```
+
+### Sliding window counter (step 8)
+
+```mermaid
+classDiagram
+    class RateLimiter {
+        <<interface>>
+        +tryAcquire(key) RateLimitResult
+        +removeIdleKeys() int
+        +trackedKeys() int
+    }
+    class TokenBucketRateLimiter
+    class SlidingWindowRateLimiter {
+        -ConcurrentHashMap windows
+        -limit
+        -windowNanos
+        -retryAfterSeconds(state, elapsed) long
+    }
+    class WindowState {
+        <<record>>
+        long windowIndex
+        long previousCount
+        long currentCount
+    }
+    class RateLimitSettings {
+        <<record>>
+        algorithm
+        capacity
+        refillPerSecond
+        windowLimit
+        window
+    }
+    class RateLimitManager {
+        -volatile Active active
+        -create(settings) RateLimiter
+    }
+    RateLimiter <|.. TokenBucketRateLimiter
+    RateLimiter <|.. SlidingWindowRateLimiter
+    SlidingWindowRateLimiter --> WindowState
+    RateLimitManager --> RateLimitSettings
+    RateLimitManager ..> RateLimiter : creates
+```
+
+```mermaid
+flowchart TD
+    A([tryAcquire key]) --> B[read stored state<br/>windowIndex, previous, current]
+    B --> C[roll to current window index<br/>same: keep, next: previous = current, current = 0,<br/>idle 2+ windows: both 0]
+    C --> D[fraction f = elapsed in window / window length<br/>estimate = previous x 1 - f + current]
+    D --> E{estimate + 1 <= limit ?}
+    E -- no --> R([REJECT 429<br/>Retry-After solved from the inequality])
+    E -- yes --> F[new state = same window, current + 1]
+    F --> G{compareAndSet}
+    G -- ok --> OK([ALLOW remaining = limit - estimate - 1])
+    G -- lost race --> B
 ```
 
 ## 4. Request flow (steps 1 and 2)

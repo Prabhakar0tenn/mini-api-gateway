@@ -46,10 +46,13 @@ gateway:
       max-backoff: 1s
   rate-limit:
     enabled: true
-    algorithm: TOKEN_BUCKET
+    algorithm: TOKEN_BUCKET    # TOKEN_BUCKET | SLIDING_WINDOW
     token-bucket:
       capacity: 100            # burst size per client key
       refill-per-second: 50    # sustained requests per second per client key
+    sliding-window:
+      limit: 100               # max requests per window per client key
+      window: 1s
     cleanup-interval: 60s      # how often idle keys are forgotten
   backends:
     - url: http://localhost:8081

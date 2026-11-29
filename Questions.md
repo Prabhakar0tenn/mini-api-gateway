@@ -392,7 +392,42 @@ A: Fixed rate tries to keep a constant start-to-start period and can pile up run
 **Q: Why a daemon thread?**
 A: A non-daemon thread would keep the JVM alive after shutdown.
 
-*(Sliding window questions are added in step 8.)*
+### Sliding window counter
+**Q: Explain the sliding window counter.**
+A: Time is split into fixed windows. Per key I keep the count of the current and previous window. The requests in the last window-length are estimated as `previous × (1 − fraction of current window elapsed) + current`. Allow if estimate + 1 ≤ limit. The previous window "slides out" as the current one progresses.
+
+**Q: What problem does it solve compared with a fixed window counter?**
+A: Boundary burst: with a fixed window a client can send `limit` requests at the end of window 1 and `limit` more at the start of window 2 (2× the limit in a moment). The weighted previous window removes that spike.
+
+**Q: Compare the four rate limiting algorithms.**
+A: *Fixed window*: simplest, 1 counter, boundary burst flaw. *Sliding window log*: exact, stores every timestamp, memory O(requests). *Sliding window counter* (mine): 2 counters, approximate, smooth. *Token bucket*: allows bursts by design, 2 numbers, controls average rate. *Leaky bucket*: like a queue draining at a constant rate; smooths output, good for traffic shaping.
+
+**Q: When would you pick sliding window over token bucket?**
+A: When the rule is "N per period" and bursts above N must not happen (e.g. SMS/OTP limits, login attempts, paid API quotas). Token bucket when short bursts are fine and the average matters.
+
+**Q: What is the approximation error?**
+A: It assumes the previous window's requests were evenly spread over that window. If they all came at its very end the estimate under-counts slightly at the beginning of the new window; if at its start it over-counts. In practice (Cloudflare reported it) the error is tiny.
+
+**Q: How is it lock-free?**
+A: Same as the token bucket: an immutable `WindowState(windowIndex, previous, current)` in an `AtomicReference`, `compareAndSet` loop. Window rollover is computed on a local copy and persisted only by a successful CAS.
+
+**Q: Why `Math.floorDiv` for the window index?**
+A: `nanoTime()` may be negative; `/` truncates towards zero and would make one double-length window around zero. `floorDiv` always rounds down.
+
+**Q: How do you compute `Retry-After` correctly?**
+A: Solve for when `previous × (1−f) + current ≤ limit − 1`. If that happens inside the current window the answer is that moment; otherwise wait for the next window and then for the (now previous) current count to fade enough. Round up to whole seconds, at least 1. A test checks that waiting the advertised time always results in an allowed request.
+
+**Q: How is memory bounded?**
+A: A background task removes keys idle for two or more windows (both counters would be zero, so deletion changes nothing). `computeIfPresent` makes check+remove atomic per key.
+
+**Q: What if windowing is based on wall clock and the clock jumps?**
+A: I use the monotonic `nanoTime` through `TimeSource`; windows are aligned to that arbitrary origin, so clock changes cannot cause negative durations. Distributed instances would need a shared wall-clock-aligned window.
+
+**Q: How would you make it distributed?**
+A: Keep the two counters in Redis per key and update them in one atomic Lua script (read, roll window, check, increment). Use `EXPIRE` of 2 windows instead of a cleanup task. Decide a failure mode if Redis is down (fail open or closed).
+
+**Q: How does switching algorithms at runtime work?**
+A: `RateLimitManager.reconfigure` builds the new limiter from the settings record and publishes it with one volatile write. Counters of the old limiter are discarded.
 
 ## 8. Package `health` (step 4)
 

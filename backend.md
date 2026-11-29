@@ -643,4 +643,73 @@ To measure the rate limiter itself, leave the default and read the "Rate limited
 - GET only, one URL, no ramp-up/warm-up phase, no open-loop (fixed rate) mode.
 - First seconds include JVM/JIT warm-up of both the tester and the gateway. For benchmark tables run a short warm-up first and then the measured run.
 
+## Step 8 — Sliding window counter rate limiter
+
+**Branch:** `step-8-sliding-window` (created from step 7)
+
+### What was built
+
+```text
+ratelimit/SlidingWindowRateLimiter  lock-free "N requests per window" limiter, 2 counters per key
+ratelimit/RateLimitAlgorithm        + SLIDING_WINDOW
+ratelimit/RateLimitSettings         now carries both algorithms' numbers: capacity, refillPerSecond, windowLimit, window
+ratelimit/RateLimitManager          builds either limiter from the settings
+config                              gateway.rate-limit.algorithm + gateway.rate-limit.sliding-window.{limit, window}
+admin                               PUT /admin/ratelimit accepts algorithm, windowLimit, windowSeconds; GET /admin/config shows them
+```
+
+### How the sliding window counter works (say this in an interview)
+
+Time is cut into fixed windows (say 10 s). For each key remember the request count of the **current** window and of the **previous** window. The number of requests in the last 10 seconds is estimated as
+
+```text
+estimate = previousCount * (1 - how far we are into the current window) + currentCount
+```
+
+A request is allowed if `estimate + 1 <= limit`. Example, limit 10 per 10 s: a client sends 10 requests at 19.9 s. At 20.1 s (new window, 1% elapsed) the estimate is `10 * 0.99 + 0 = 9.9`, so the next request is refused; at 25 s the previous window weighs 50% and 5 more requests fit. A plain fixed-window counter would have allowed 10 more immediately at 20.0 s (20 requests in 0.2 s: the "boundary burst").
+
+### Comparison table (also in Questions.md)
+
+| | Token bucket | Sliding window counter | Fixed window | Sliding window log |
+| --- | --- | --- | --- | --- |
+| Memory per key | 2 numbers | 3 numbers | 2 numbers | one timestamp per request |
+| Bursts | allowed up to capacity | not beyond limit per window (approx.) | up to 2x limit at boundary | exact, none |
+| Accuracy | exact for its model | approximation (assumes previous window evenly spread) | exact but boundary flaw | exact |
+
+### Design choices and reasoning
+
+**Same lock-free technique as the token bucket**
+Per-key state is an immutable `WindowState(windowIndex, previousCount, currentCount)` in an `AtomicReference`; compute the next state and `compareAndSet`, retry on conflict. A new object per update means no ABA problem and the three numbers always change together.
+
+**State rolls forward lazily**
+No timer. On each call the stored state is "rolled" to the current window index: same window → unchanged; next window → `previous = current, current = 0`; idle for 2+ windows → both zero. Rolling is done on a local copy and only saved with the successful CAS. Rejections write nothing (cheap under attack).
+
+**`Math.floorDiv` for the window index**
+`System.nanoTime()` can be negative; plain `/` rounds towards zero and would create a double-wide window around 0. Windows are aligned to the nanoTime origin, not to the wall-clock minute: fine, only the length matters.
+
+**Accurate `Retry-After`, not just "wait for the next window"**
+Telling every rejected client "wait until the window ends" would be wrong (the previous window may still weigh too much) and a lie in the other direction when it fades sooner. The limiter solves the inequality in two cases: (A) the previous window fades enough *inside* this window (`f >= 1 - room/previous`), or (B) we must wait for the next window and then for the current count (which becomes "previous") to fade. The result is rounded up to whole seconds, min 1. A property-style test proves that waiting the advertised time always leads to an allowed request in several situations.
+
+**Floating point tolerance (`EPSILON`)**
+The estimate is a `double`; the comparison allows 1e-9 slack so that "exactly at the limit" is not rejected because of rounding.
+
+**Idle cleanup**
+Same principle as the token bucket: when `now - windowIndex >= 2` both counters are effectively zero (identical to a new key), so the entry can be deleted atomically with `computeIfPresent`. The existing `RateLimitCleanupTask` calls it. A busy key is kept.
+
+**Settings record carries both algorithms**
+`RateLimitSettings(algorithm, capacity, refillPerSecond, windowLimit, window)`; the algorithm picks which numbers are used. This way `PUT /admin/ratelimit` can switch algorithm without losing the other's configuration, and every field is optional in the request (missing = keep current). Invalid values (for example a 0.1 ms window) throw in the constructor before anything is published, so the old limiter stays active.
+
+### Tests
+
+| Test | What it proves |
+| --- | --- |
+| `SlidingWindowRateLimiterTest` (13, fake clock) | limit then reject; limit/remaining numbers; key independence; **boundary burst is prevented**; previous window fades gradually (exactly 5 more allowed at 50%); full recovery after 2 idle windows; exact `Retry-After` values (9 s and 1 s cases); **waiting the advertised Retry-After is always enough**; cleanup removes only idle keys; busy key kept; invalid configuration; **100 threads x 1000 attempts: exactly `limit` allowed** |
+| `SlidingWindowIntegrationTest` | real HTTP: 4th request in the window → 429 with Retry-After and never reaches the backend; other keys unaffected |
+| `AdminApiIntegrationTest` (+1) | switch to `SLIDING_WINDOW` at runtime through the admin API; invalid window / unknown algorithm → 400 |
+
+### Known limitations
+
+- The estimate assumes the previous window's requests were evenly distributed (approximation; the exact alternative stores every timestamp).
+- Per instance, like the token bucket. A distributed version would keep the two counters in Redis and update them atomically with a Lua script.
+
 <!-- APPEND-NEXT-STEP -->

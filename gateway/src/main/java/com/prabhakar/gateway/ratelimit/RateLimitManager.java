@@ -43,6 +43,7 @@ public class RateLimitManager {
     private RateLimiter create(RateLimitSettings s) {
         return switch (s.algorithm()) {
             case TOKEN_BUCKET -> new TokenBucketRateLimiter(s.capacity(), s.refillPerSecond(), time);
+            case SLIDING_WINDOW -> new SlidingWindowRateLimiter(s.windowLimit(), s.window(), time);
         };
     }
 }

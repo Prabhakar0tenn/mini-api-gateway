@@ -22,8 +22,9 @@ final class AdminDtos {
     record SwitchLoadBalancerRequest(LoadBalancingAlgorithm algorithm) {
     }
 
-    /** Every field is optional: whatever is missing keeps its current value. */
-    record UpdateRateLimitRequest(RateLimitAlgorithm algorithm, Long capacity, Double refillPerSecond) {
+    /** Every field is optional: whatever is missing keeps its current value. windowSeconds may be fractional. */
+    record UpdateRateLimitRequest(RateLimitAlgorithm algorithm, Long capacity, Double refillPerSecond,
+                                  Long windowLimit, Double windowSeconds) {
     }
 
     // ----- responses -----
@@ -45,7 +46,8 @@ final class AdminDtos {
     record ConfigView(String loadBalancer, RateLimitView rateLimit) {
     }
 
-    record RateLimitView(String algorithm, long capacity, double refillPerSecond) {
+    record RateLimitView(String algorithm, long capacity, double refillPerSecond, long windowLimit,
+                         double windowSeconds) {
     }
 
     record ErrorView(int status, String error) {
