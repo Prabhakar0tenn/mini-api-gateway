@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.prabhakar.gateway.common.SystemTimeSource;
+import com.prabhakar.gateway.common.TimeSource;
 import com.prabhakar.gateway.lb.RequestContext;
 
 /**
@@ -17,10 +19,20 @@ import com.prabhakar.gateway.lb.RequestContext;
  */
 public class BackendRegistry {
 
+    private final TimeSource time;
     private final AtomicInteger idSequence = new AtomicInteger();
 
     // Immutable list swapped atomically. Readers never see a half-updated list.
     private volatile List<Backend> backends = List.of();
+
+    public BackendRegistry(TimeSource time) {
+        this.time = time;
+    }
+
+    /** Convenience for tests that do not care about time. Production code injects the shared TimeSource. */
+    public BackendRegistry() {
+        this(new SystemTimeSource());
+    }
 
     /** Adds a backend and returns it. Throws IllegalArgumentException for a bad url or weight. */
     public Backend add(String url, int weight) {
@@ -28,7 +40,7 @@ public class BackendRegistry {
         if (weight < 1) {
             throw new IllegalArgumentException("weight must be >= 1");
         }
-        Backend backend = new Backend("backend-" + idSequence.incrementAndGet(), uri, weight);
+        Backend backend = new Backend("backend-" + idSequence.incrementAndGet(), uri, weight, time);
         // synchronized is fine here: admin writes are rare and never on the request path.
         // It stops two concurrent adds from overwriting each other's new list.
         synchronized (this) {

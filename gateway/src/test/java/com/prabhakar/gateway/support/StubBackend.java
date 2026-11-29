@@ -31,9 +31,14 @@ public class StubBackend implements AutoCloseable {
     private volatile long delayMs = 0;
 
     public StubBackend(String name) {
+        this(name, 0);
+    }
+
+    /** @param port fixed port, or 0 to let the OS choose a free one */
+    public StubBackend(String name, int port) {
         this.name = name;
         try {
-            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -68,7 +73,11 @@ public class StubBackend implements AutoCloseable {
     }
 
     public String url() {
-        return "http://127.0.0.1:" + server.getAddress().getPort();
+        return "http://127.0.0.1:" + port();
+    }
+
+    public int port() {
+        return server.getAddress().getPort();
     }
 
     public String name() {

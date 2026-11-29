@@ -395,7 +395,73 @@ A: A non-daemon thread would keep the JVM alive after shutdown.
 *(Sliding window questions are added in step 8.)*
 
 ## 8. Package `health` (step 4)
-*(filled in step 4)*
+
+### Concepts
+**Q: Active vs passive health checks?**
+A: Active: the gateway pings `/health` on a schedule; finds dead backends even without traffic and detects recovery, but takes K × interval to notice. Passive: watch real requests and eject after N consecutive failures; reacts instantly but needs real requests (some users see errors) and cannot detect recovery. I use both.
+
+**Q: What is flapping and how do you prevent it?**
+A: A backend alternating up/down because of one lost ping. Hysteresis: K failures in a row to go down, M successes in a row to come up; a result in the opposite direction resets the streak.
+
+**Q: Why should "healthy" thresholds differ from "unhealthy"?**
+A: Marking down fast (3 fails) protects users; bringing back needs a bit more proof (2 successes) so a half-recovered backend does not take full load immediately. Both tunable.
+
+**Q: What does a good `/health` endpoint check?**
+A: Whatever the service needs to serve traffic (DB, cache, disk). Mine only returns UP. Shallow vs deep checks is a trade-off: deep checks can take every backend out at once if a shared dependency fails.
+
+**Q: Why do new backends start HEALTHY?**
+A: Optimistic: a good backend serves traffic at once; a bad one is removed by checks in seconds. Starting UNHEALTHY delays good backends by M × interval.
+
+**Q: What if all backends are unhealthy?**
+A: `eligible` is empty → 503. Some systems use "panic mode" (ignore health when everything looks down) because the health checks themselves might be wrong. I return 503 honestly and mention panic mode as an extension.
+
+### `HealthChecker`
+**Q: Walk through one round.**
+A: Snapshot backend list → ping all in parallel on virtual threads → for each result update that backend's success/failure streak → flip state if a threshold is reached → forget streaks of removed backends.
+
+**Q: Why parallel pings?**
+A: A dead backend costs the full timeout; sequential pings would delay detection of others by N × timeout. Virtual threads make one-thread-per-ping trivial.
+
+**Q: Why does it use a plain `HashMap` for streaks with no lock?**
+A: Only one thread (the scheduler) touches it, because `scheduleWithFixedDelay` never overlaps runs. Confinement to one thread is the simplest thread-safety. It is documented in a comment.
+
+**Q: Why `scheduleWithFixedDelay` and catch exceptions in the task?**
+A: Fixed delay waits after each finish (no overlap if a round is slow). An uncaught exception cancels future runs silently, so the body is wrapped in try/catch.
+
+**Q: How do you test it without sleeping?**
+A: `HealthProbe` is an interface; tests pass a lambda returning scripted results and call `runOnce()` directly. One integration test uses real pings with a 150 ms interval.
+
+**Q: What happens if a ping hangs?**
+A: Per-request timeout in `HttpRequest.timeout(...)` makes it fail after 1 s, which counts as a failure.
+
+### Passive ejection / `Backend`
+**Q: Why store a deadline (`ejectedUntilNanos`) instead of a boolean + timer?**
+A: No timer thread to manage or forget; expiry is automatic and checked in `isEjected()`. With an injected `TimeSource` it is deterministic in tests.
+
+**Q: Why `now - until < 0` and not `now < until`?**
+A: `System.nanoTime()` can wrap around and has an arbitrary origin; the subtraction form is correct for differences even across overflow (this is how the JDK documents comparing nanoTime values).
+
+**Q: What is probation (the streak is not reset on ejection)?**
+A: When the ejection ends the backend gets traffic again; if it still fails, one failure re-ejects it because its streak is already ≥ threshold. A success clears the streak. So a dead backend costs one request per ejection window.
+
+**Q: Why count 5xx as failures? Downside?**
+A: It matches "request failed" and the circuit breaker. Downside: a backend with a single broken route returning 500 could be ejected entirely. A stricter policy counts only connection errors/timeouts, or tracks per route.
+
+**Q: Thread safety of `consecutiveFailures`?**
+A: `AtomicInteger`: `incrementAndGet` and `set(0)` from many request threads. The check-then-eject has a harmless race (several threads may eject at once; eject is idempotent, it just resets the deadline).
+
+**Q: Why does active recovery clear a passive ejection?**
+A: Fresh proof of health from the dedicated endpoint should win over old failure evidence; otherwise a healthy backend would sit out the rest of its penalty.
+
+### `BackendRegistry`
+**Q: Why an immutable list + `synchronized` writers instead of `CopyOnWriteArrayList` or `ConcurrentHashMap`?**
+A: Needs stable order (round robin), consistent snapshot for one `choose` call, rare writes. Immutable snapshot in a volatile field gives lock-free consistent reads. `ConcurrentHashMap` has no order; `CopyOnWriteArrayList` is similar but its `size()` then `get(i)` can race with removal.
+
+**Q: What happens to in-flight requests when a backend is removed?**
+A: They finish normally (they hold the `Backend` object). New requests will not select it.
+
+**Q: What would you change to support thousands of backends?**
+A: Index by id (map), incremental ring/weights, shard health checks. For this scope a list is fine.
 
 ## 9. Package `resilience` (step 5)
 *(filled in step 5)*

@@ -9,7 +9,6 @@ A reverse-proxy API gateway written from scratch in Java 21 / Spring Boot 4.2: l
 
 ```powershell
 .\mvnw.cmd clean verify
-java -jar demo-backend\target\demo-backend-0.0.1-SNAPSHOT.jar 8081   # also 8082, 8083
-java -jar gateway\target\gateway-0.0.1-SNAPSHOT.jar
+.\scripts\run-local.ps1       # 3 demo backends (8081-8083) + gateway (8080); stop with .\scripts\stop-local.ps1
 curl.exe http://localhost:8080/api/hello
 ```

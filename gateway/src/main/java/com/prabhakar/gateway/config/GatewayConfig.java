@@ -12,6 +12,10 @@ import org.springframework.context.annotation.Configuration;
 import com.prabhakar.gateway.common.SystemTimeSource;
 import com.prabhakar.gateway.common.TimeSource;
 import com.prabhakar.gateway.health.BackendRegistry;
+import com.prabhakar.gateway.health.HealthChecker;
+import com.prabhakar.gateway.health.HealthProbe;
+import com.prabhakar.gateway.health.HttpHealthProbe;
+import com.prabhakar.gateway.health.PassiveHealthPolicy;
 import com.prabhakar.gateway.lb.ConsistentHashLoadBalancer;
 import com.prabhakar.gateway.lb.LeastConnectionsLoadBalancer;
 import com.prabhakar.gateway.lb.LoadBalancer;
@@ -55,10 +59,28 @@ public class GatewayConfig {
     }
 
     @Bean
-    public BackendRegistry backendRegistry(GatewayProperties props) {
-        BackendRegistry registry = new BackendRegistry();
+    public BackendRegistry backendRegistry(GatewayProperties props, TimeSource timeSource) {
+        BackendRegistry registry = new BackendRegistry(timeSource);
         props.backends().forEach(b -> registry.add(b.url(), b.weight()));
         return registry;
+    }
+
+    @Bean
+    public PassiveHealthPolicy passiveHealthPolicy(GatewayProperties props) {
+        GatewayProperties.Health.Passive passive = props.health().passive();
+        return new PassiveHealthPolicy(passive.consecutiveFailures(), passive.ejectionTime());
+    }
+
+    @Bean(destroyMethod = "stop")
+    public HealthChecker healthChecker(BackendRegistry registry, HttpClient httpClient, GatewayProperties props) {
+        GatewayProperties.Health.Active active = props.health().active();
+        HealthProbe probe = new HttpHealthProbe(httpClient, active.path(), active.timeout());
+        HealthChecker checker = new HealthChecker(registry, probe, active.unhealthyThreshold(),
+                active.healthyThreshold());
+        if (active.enabled()) {
+            checker.start(active.interval().toMillis());
+        }
+        return checker;
     }
 
     @Bean

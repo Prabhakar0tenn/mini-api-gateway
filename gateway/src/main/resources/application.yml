@@ -16,6 +16,17 @@ gateway:
   load-balancing:
     algorithm: ROUND_ROBIN     # ROUND_ROBIN | WEIGHTED_ROUND_ROBIN | LEAST_CONNECTIONS | CONSISTENT_HASH
     virtual-nodes: 100         # consistent hashing: points per backend on the ring
+  health:
+    active:
+      enabled: true
+      interval: 5s             # how often every backend is pinged
+      timeout: 1s              # a ping slower than this counts as failed
+      path: /health
+      unhealthy-threshold: 3   # K: failed pings in a row before a backend is taken out
+      healthy-threshold: 2     # M: good pings in a row before it is let back in
+    passive:
+      consecutive-failures: 3  # failed real requests in a row before ejection
+      ejection-time: 30s
   rate-limit:
     enabled: true
     algorithm: TOKEN_BUCKET

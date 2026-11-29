@@ -7,7 +7,7 @@ GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every ste
 | Proxy core, Round Robin, BackendRegistry, demo backend | 1 | done |
 | Rate limiter + filter | 2 | done |
 | Weighted RR, Least Connections, Consistent Hash | 3 | done |
-| Health checks (active + passive) | 4 | planned |
+| Health checks (active + passive) | 4 | done |
 | Circuit breaker + retry | 5 | planned |
 | Metrics + admin API | 6 | planned |
 | Load tester | 7 | planned |
@@ -301,6 +301,99 @@ flowchart TD
 ```
 
 Sequence for 7 picks: A A B A C A A. Each cycle of 7 picks gives exactly 5:1:1.
+
+## 3d. LLD — health checks (step 4)
+
+```mermaid
+classDiagram
+    class Backend {
+        id, url, weight
+        AtomicInteger activeConnections
+        AtomicInteger consecutiveFailures
+        LongAdder totalRequests
+        LongAdder totalFailures
+        volatile HealthState state
+        volatile long ejectedUntilNanos
+        +isAvailable() boolean
+        +eject(Duration)
+        +clearEjection()
+        +isEjected() boolean
+    }
+    class BackendRegistry {
+        -volatile List~Backend~ backends
+        +add(url, weight) Backend
+        +remove(id) boolean
+        +all() List
+        +eligible(ctx) List
+    }
+    class HealthChecker {
+        -Map streaks
+        -ScheduledExecutorService scheduler
+        +runOnce()
+        +start(intervalMillis)
+    }
+    class HealthProbe {
+        <<interface>>
+        +isHealthy(Backend) boolean
+    }
+    class HttpHealthProbe {
+        -HttpClient client
+        -path
+        -timeout
+    }
+    class PassiveHealthPolicy {
+        -threshold
+        -ejectionTime
+        +recordSuccess(Backend)
+        +recordFailure(Backend)
+    }
+    class ProxyService
+    class TimeSource {
+        <<interface>>
+    }
+    BackendRegistry o-- Backend
+    Backend --> TimeSource
+    HealthChecker --> BackendRegistry
+    HealthChecker --> HealthProbe
+    HealthProbe <|.. HttpHealthProbe
+    ProxyService --> PassiveHealthPolicy
+    PassiveHealthPolicy ..> Backend
+```
+
+### Backend availability: two independent reasons to be out of rotation
+
+```mermaid
+stateDiagram-v2
+    [*] --> Healthy
+    Healthy --> Unhealthy: K failed pings in a row (active)
+    Unhealthy --> Healthy: M good pings in a row (active)
+    Healthy --> Ejected: N consecutive failed requests (passive)
+    Ejected --> Healthy: ejection time over
+    Ejected --> Ejected: first failure after expiry re-ejects (probation)
+    Ejected --> Healthy: active recovery clears ejection
+    note right of Ejected
+        isAvailable() = state is HEALTHY
+        and not currently ejected
+    end note
+```
+
+### Health checker round
+
+```mermaid
+sequenceDiagram
+    participant S as Scheduler thread
+    participant HC as HealthChecker
+    participant V as Virtual threads
+    participant B as Backends
+    S->>HC: runOnce() every interval
+    HC->>V: submit one ping per backend
+    par in parallel
+        V->>B: GET /health (timeout 1s)
+    end
+    V-->>HC: true/false per backend
+    HC->>HC: update streaks, flip state if K failures or M successes
+    HC->>HC: forget streaks of removed backends
+```
 
 ## 4. Request flow (steps 1 and 2)
 

@@ -20,6 +20,7 @@ public record GatewayProperties(
         @DefaultValue Proxy proxy,
         @DefaultValue LoadBalancing loadBalancing,
         @DefaultValue RateLimit rateLimit,
+        @DefaultValue Health health,
         List<BackendEntry> backends) {
 
     public GatewayProperties {
@@ -46,6 +47,25 @@ public record GatewayProperties(
     }
 
     public record TokenBucket(@DefaultValue("100") long capacity, @DefaultValue("50") double refillPerSecond) {
+    }
+
+    public record Health(@DefaultValue Active active, @DefaultValue Passive passive) {
+
+        /** Scheduled pings. unhealthyThreshold = K failures in a row, healthyThreshold = M successes in a row. */
+        public record Active(
+                @DefaultValue("true") boolean enabled,
+                @DefaultValue("5s") Duration interval,
+                @DefaultValue("1s") Duration timeout,
+                @DefaultValue("/health") String path,
+                @DefaultValue("3") int unhealthyThreshold,
+                @DefaultValue("2") int healthyThreshold) {
+        }
+
+        /** Real-traffic check: eject a backend after N consecutive proxied failures. */
+        public record Passive(
+                @DefaultValue("3") int consecutiveFailures,
+                @DefaultValue("30s") Duration ejectionTime) {
+        }
     }
 
     public record BackendEntry(String url, @DefaultValue("1") int weight) {

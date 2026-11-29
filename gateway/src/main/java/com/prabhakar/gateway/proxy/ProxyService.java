@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import com.prabhakar.gateway.config.GatewayProperties;
 import com.prabhakar.gateway.health.Backend;
+import com.prabhakar.gateway.health.PassiveHealthPolicy;
 import com.prabhakar.gateway.lb.LoadBalancerManager;
 import com.prabhakar.gateway.lb.RequestContext;
 
@@ -26,11 +27,14 @@ public class ProxyService {
 
     private final HttpClient httpClient;
     private final LoadBalancerManager loadBalancers;
+    private final PassiveHealthPolicy passiveHealth;
     private final GatewayProperties properties;
 
-    public ProxyService(HttpClient httpClient, LoadBalancerManager loadBalancers, GatewayProperties properties) {
+    public ProxyService(HttpClient httpClient, LoadBalancerManager loadBalancers,
+                        PassiveHealthPolicy passiveHealth, GatewayProperties properties) {
         this.httpClient = httpClient;
         this.loadBalancers = loadBalancers;
+        this.passiveHealth = passiveHealth;
         this.properties = properties;
     }
 
@@ -55,13 +59,22 @@ public class ProxyService {
         backend.recordRequest();
         try {
             HttpResponse<byte[]> response = httpClient.send(backendRequest, BodyHandlers.ofByteArray());
+            // A 5xx answer means the backend is in trouble, so it counts towards passive ejection.
+            // (4xx is the client's mistake, not the backend's.)
+            if (response.statusCode() >= 500) {
+                passiveHealth.recordFailure(backend);
+            } else {
+                passiveHealth.recordSuccess(backend);
+            }
             return new ProxyResponse(response.statusCode(),
                     ProxyHeaders.responseHeadersToForward(response.headers().map()),
                     response.body(), backend.id());
         } catch (HttpTimeoutException e) {
             // Covers both connect timeout and request timeout.
+            passiveHealth.recordFailure(backend);
             throw new ProxyException(504, "Backend " + backend.id() + " timed out", e);
         } catch (IOException e) {
+            passiveHealth.recordFailure(backend);
             throw new ProxyException(502, "Could not reach backend " + backend.id(), e);
         } catch (InterruptedException e) {
             // Someone cancelled our thread. Restore the flag so callers up the stack can see it.

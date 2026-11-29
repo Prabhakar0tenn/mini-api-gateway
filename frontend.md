@@ -99,6 +99,25 @@ $env:GATEWAY_LOADBALANCING_ALGORITHM="CONSISTENT_HASH"; java -jar gateway\target
 1..5 | % { curl.exe -s -H "X-API-Key: alice" -D - -o NUL http://localhost:8080/api/hello | Select-String "X-Backend-Id" }
 ```
 
+## Step 4 contract: health checks, failover and 503
+
+- The gateway pings every backend's `GET /health` every 5 s. 3 failed pings in a row → the backend is taken out of rotation; 2 good pings in a row → it is let back in.
+- If a backend returns 5xx / refuses connections / times out 3 times in a row for real requests it is ejected for 30 s (passive check).
+- Clients therefore see, when a backend dies: a few `502`/`504`/`5xx` for the requests that hit it first, then normal answers served by the others.
+- When **no** backend is available: `503 {"status":503,"error":"No healthy backend available",...}`.
+
+```powershell
+.\mvnw.cmd clean package -DskipTests
+$env:GATEWAY_HEALTH_ACTIVE_INTERVAL="1s"      # faster detection for demos
+.\scripts\run-local.ps1                       # 3 demo backends + gateway
+1..9 | % { curl.exe -s -o NUL -w "%{http_code} " http://localhost:8080/api/hello }   # all 200
+.\scripts\stop-local.ps1 -Port 8082           # kill one backend
+1..9 | % { curl.exe -s -o NUL -w "%{http_code} " http://localhost:8080/api/hello }   # a few 502, then all 200
+.\scripts\stop-local.ps1                      # stop everything
+```
+
+Gateway logs (`logs\gateway.log`) show state changes: `Ejecting backend-2 ...`, `backend-2 ... is UNHEALTHY ...`, `... is HEALTHY again`.
+
 ## Demo backend contract (direct, ports 8081-8083)
 
 | Endpoint | Behaviour |
@@ -124,4 +143,11 @@ Start an instance: `java -jar demo-backend\target\demo-backend-0.0.1-SNAPSHOT.ja
 | `gateway.rate-limit.token-bucket.capacity` | 100 | max burst per key |
 | `gateway.rate-limit.token-bucket.refill-per-second` | 50 | sustained rate per key |
 | `gateway.rate-limit.cleanup-interval` | 60s | how often idle keys are dropped |
+| `gateway.health.active.enabled` | true | scheduled pings on/off |
+| `gateway.health.active.interval` / `timeout` | 5s / 1s | ping period / per-ping timeout |
+| `gateway.health.active.path` | /health | URL path pinged on each backend |
+| `gateway.health.active.unhealthy-threshold` | 3 | failed pings in a row to mark UNHEALTHY |
+| `gateway.health.active.healthy-threshold` | 2 | good pings in a row to mark HEALTHY |
+| `gateway.health.passive.consecutive-failures` | 3 | failed real requests in a row to eject |
+| `gateway.health.passive.ejection-time` | 30s | how long an ejected backend is skipped |
 | `gateway.backends[n].url / weight` | 3 local demo backends | initial backends |

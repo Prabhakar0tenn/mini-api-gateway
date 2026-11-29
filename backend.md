@@ -299,4 +299,98 @@ gateway:
 - Weighted least connections / weighted consistent hash not implemented.
 - Algorithm can only be changed in config until the admin API (step 6).
 
+## Step 4 — BackendRegistry hardening, active + passive health checks
+
+**Branch:** `step-4-health-checks` (created from step 3)
+
+### What was built
+
+```text
+health/Backend               + injectable TimeSource, passive ejection (eject/clearEjection/isEjected),
+                               consecutiveFailures, totalFailures; isAvailable() = state HEALTHY and not ejected
+health/BackendRegistry       + TimeSource constructor (passes it to every Backend)
+health/PassiveHealthPolicy   N consecutive proxied failures -> eject for a while
+health/HealthProbe           interface: isHealthy(backend)   (fakeable in tests)
+health/HttpHealthProbe       GET {url}/health, 2xx within timeout = healthy
+health/HealthChecker         scheduled rounds; K failures -> UNHEALTHY, M successes -> HEALTHY
+proxy/ProxyService           reports every outcome to PassiveHealthPolicy (IO error, timeout, 5xx = failure)
+config                       gateway.health.active.* and gateway.health.passive.*
+scripts/run-local.ps1, stop-local.ps1   start/stop 3 demo backends + gateway on Windows
+test resources/application.properties   turns background pings off in tests unless a test enables them
+```
+
+### Two kinds of health checking (say both in an interview)
+
+| | Active | Passive |
+| --- | --- | --- |
+| What | gateway pings `GET /health` every N s | gateway watches real proxied requests |
+| Detects | a dead backend even when no traffic flows; also detects **recovery** | failures immediately (first requests after a crash), no extra traffic |
+| Weakness | up to K × interval seconds to notice | needs real requests to fail first (some users see errors); cannot detect recovery by itself |
+| Action | state HEALTHY ↔ UNHEALTHY with hysteresis (K, M) | eject for a fixed time, then give it another chance |
+
+Together: passive reacts in 3 requests, active confirms and brings the backend back.
+
+### Design choices and reasoning
+
+**Hysteresis (K failures down, M successes up)**
+One lost ping must not flip a backend (flapping). Going down needs K=3 failures in a row, coming up needs M=2 successes in a row. A good result resets the failure streak and vice versa.
+
+**Streaks live in `HealthChecker`, not in `Backend`; plain `HashMap`, no locks**
+Only the single health-check thread reads/writes them (`scheduleWithFixedDelay` never overlaps rounds), so no synchronisation is needed. The map is pruned of removed backends each round so it cannot grow forever. Documented in a comment.
+
+**Probes run in parallel on virtual threads**
+If three backends are dead and each ping takes the full 1 s timeout, a sequential loop would take 3 s per round; parallel it takes ~1 s. `Executors.newVirtualThreadPerTaskExecutor()` makes this trivial (try-with-resources waits for all tasks). A probe that throws is treated as failed.
+
+**`HealthProbe` interface**
+Real HTTP in production, a lambda in unit tests. `HealthChecker.runOnce()` is public so tests drive rounds by hand: no sleeping, no flakiness (`HealthCheckerTest`).
+
+**Passive ejection with a time deadline, not a state flag**
+`Backend.ejectedUntilNanos` (volatile). `isEjected()` is `now - until < 0`: automatic expiry, no timer thread to forget, and the subtraction form is wrap-around safe for `nanoTime`. The clock comes from the injected `TimeSource`, so tests move time with `ManualTimeSource`.
+
+**Probation after ejection**
+The failure streak is not reset when ejecting. After the ejection time ends, the very next failure ejects again immediately; the first success clears the streak. So a still-dead backend costs one user request per ejection period instead of three.
+
+**What counts as a passive failure: IO error, timeout, or HTTP 5xx**
+Honest trade-off: counting 5xx means a backend with one buggy route could be ejected as a whole. A stricter variant counts only connection failures/timeouts. I chose "5xx counts" because it matches "requests fail" and the circuit breaker (step 5) uses the same definition. 4xx never counts (client's mistake).
+
+**Active recovery clears passive ejection**
+Fresh proof that `/health` works overrides an old ejection (`clearEjection()`).
+
+**New backends start HEALTHY (optimistic)**
+An admin-added backend is usable immediately; if it is broken, passive/active checks remove it quickly. Starting UNHEALTHY would delay a good backend by M × interval.
+
+**Two reasons for unavailability, both folded into `Backend.isAvailable()`**
+Load balancers just call `isAvailable()` (via `registry.eligible`). They do not know why a backend is out. Step 5 adds the circuit breaker to the same method.
+
+**`BackendRegistry` convenience constructor**
+`new BackendRegistry()` uses the real clock and exists so tests that do not care about time stay short. Production wiring passes the shared `TimeSource` bean.
+
+### Tests
+
+| Test | What it proves |
+| --- | --- |
+| `PassiveHealthPolicyTest` (7) | 2 failures ok, 3 eject, success resets streak, expiry returns backend, probation re-ejects at once, failure metrics |
+| `HealthCheckerTest` (9) | K-in-a-row to go down, streak reset by good ping, M-in-a-row to recover, failure while recovering restarts streak, recovery clears ejection, throwing probe = failure, new backends checked |
+| `BackendRegistryTest` (7) | ids unique, order, URL validation, immutable snapshot, eligible filter, **200 concurrent adds lose nothing** |
+| `HttpHealthProbeTest` (4) | 200 → healthy; 500, slow, nothing listening → unhealthy |
+| `ActiveHealthIntegrationTest` | real pings: kill B → traffic only to A; kill A → **503**; restart A → traffic returns |
+| `PassiveHealthIntegrationTest` | backend returning 500 three times in a row is ejected, then all traffic goes to the good one |
+
+Manual check (real processes): killed the 8082 demo backend while traffic flowed → a few 502s, log line `Ejecting backend-2 ... after 3 consecutive failures`, then `UNHEALTHY after 3 failed health checks`, all 200s; restarted it → `HEALTHY again` and round robin included it again.
+
+### Config
+
+```yaml
+gateway:
+  health:
+    active:  { enabled: true, interval: 5s, timeout: 1s, path: /health, unhealthy-threshold: 3, healthy-threshold: 2 }
+    passive: { consecutive-failures: 3, ejection-time: 30s }
+```
+
+### Known limitations
+
+- Ejection time is constant (no exponential growth for repeat offenders).
+- Active check only looks at the HTTP status of `/health`, not at body or latency.
+- Failed request is not retried yet (step 5), so the user whose request hit the dying backend sees the error.
+
 <!-- APPEND-NEXT-STEP -->
