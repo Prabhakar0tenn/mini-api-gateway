@@ -29,6 +29,7 @@ public class StubBackend implements AutoCloseable {
     private final AtomicReference<Received> last = new AtomicReference<>();
     private volatile int status = 200;
     private volatile long delayMs = 0;
+    private final AtomicInteger failuresRemaining = new AtomicInteger();
 
     public StubBackend(String name) {
         this(name, 0);
@@ -66,7 +67,9 @@ public class StubBackend implements AutoCloseable {
             }
         }
         exchange.getResponseHeaders().add("X-Stub-Header", "stub-value");
-        exchange.sendResponseHeaders(status, response.length);
+        boolean failThisOne = !exchange.getRequestURI().getPath().equals("/health")
+                && failuresRemaining.getAndUpdate(n -> n > 0 ? n - 1 : 0) > 0;
+        exchange.sendResponseHeaders(failThisOne ? 500 : status, response.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(response);
         }
@@ -98,6 +101,11 @@ public class StubBackend implements AutoCloseable {
 
     public void delayResponsesBy(long delayMs) {
         this.delayMs = delayMs;
+    }
+
+    /** The next {@code count} non-health requests answer 500, then the stub behaves normally again. */
+    public void failNext(int count) {
+        failuresRemaining.set(count);
     }
 
     public void stop() {

@@ -6,14 +6,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.LongAdder;
 
 import com.prabhakar.gateway.common.TimeSource;
+import com.prabhakar.gateway.resilience.CircuitBreaker;
 
 /**
  * One upstream server. Shared by many request threads, so every mutable field is
  * an atomic type or volatile. Identity (id, url, weight) is immutable.
  *
- * A backend can be taken out of rotation for two independent reasons:
+ * A backend can be taken out of rotation for three independent reasons:
  *  - ACTIVE health check says UNHEALTHY (state), or
- *  - PASSIVE ejection: real traffic kept failing, so it is excluded until a deadline (ejectedUntilNanos).
+ *  - PASSIVE ejection: real traffic kept failing, so it is excluded until a deadline (ejectedUntilNanos), or
+ *  - its circuit breaker is OPEN (or has no free probe slot in HALF_OPEN).
  */
 public final class Backend {
 
@@ -23,6 +25,7 @@ public final class Backend {
     private final URI url;
     private final int weight;
     private final TimeSource time;
+    private final CircuitBreaker circuitBreaker;
 
     // AtomicInteger: many threads increment/decrement it concurrently (least-connections needs this).
     private final AtomicInteger activeConnections = new AtomicInteger();
@@ -37,11 +40,16 @@ public final class Backend {
     // volatile: written by whichever request thread trips the threshold, read by every request thread.
     private volatile long ejectedUntilNanos = NOT_EJECTED;
 
-    public Backend(String id, URI url, int weight, TimeSource time) {
+    public Backend(String id, URI url, int weight, TimeSource time, CircuitBreaker circuitBreaker) {
         this.id = id;
         this.url = url;
         this.weight = weight;
         this.time = time;
+        this.circuitBreaker = circuitBreaker;
+    }
+
+    public CircuitBreaker circuitBreaker() {
+        return circuitBreaker;
     }
 
     public String id() {
@@ -104,9 +112,9 @@ public final class Backend {
         return until != NOT_EJECTED && time.nanoTime() - until < 0;
     }
 
-    /** True when the load balancer may send traffic here. Later steps also check the circuit breaker. */
+    /** True when the load balancer may send traffic here: healthy, not ejected, circuit not open. */
     public boolean isAvailable() {
-        return state == HealthState.HEALTHY && !isEjected();
+        return state == HealthState.HEALTHY && !isEjected() && circuitBreaker.allowsTraffic();
     }
 
     @Override

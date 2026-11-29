@@ -25,6 +25,8 @@ import com.prabhakar.gateway.lb.RoundRobinLoadBalancer;
 import com.prabhakar.gateway.lb.WeightedRoundRobinLoadBalancer;
 import com.prabhakar.gateway.ratelimit.RateLimitManager;
 import com.prabhakar.gateway.ratelimit.RateLimitSettings;
+import com.prabhakar.gateway.resilience.CircuitBreakerSettings;
+import com.prabhakar.gateway.resilience.RetryPolicy;
 
 /** Wires the plain Java objects together as Spring beans (constructor injection everywhere). */
 @Configuration
@@ -60,15 +62,25 @@ public class GatewayConfig {
 
     @Bean
     public BackendRegistry backendRegistry(GatewayProperties props, TimeSource timeSource) {
-        BackendRegistry registry = new BackendRegistry(timeSource);
+        GatewayProperties.Resilience.CircuitBreaker cb = props.resilience().circuitBreaker();
+        CircuitBreakerSettings settings = new CircuitBreakerSettings(cb.windowSize(), cb.minimumCalls(),
+                cb.failureRatePercent(), cb.openDuration(), cb.halfOpenProbes());
+        BackendRegistry registry = new BackendRegistry(timeSource, settings);
         props.backends().forEach(b -> registry.add(b.url(), b.weight()));
         return registry;
     }
 
     @Bean
-    public PassiveHealthPolicy passiveHealthPolicy(GatewayProperties props) {
+    public RetryPolicy retryPolicy(GatewayProperties props) {
+        GatewayProperties.Resilience.Retry retry = props.resilience().retry();
+        return new RetryPolicy(retry.maxAttempts(), retry.initialBackoff(), retry.multiplier(), retry.maxBackoff());
+    }
+
+    @Bean
+    public PassiveHealthPolicy passiveHealthPolicy(GatewayProperties props, BackendRegistry registry) {
         GatewayProperties.Health.Passive passive = props.health().passive();
-        return new PassiveHealthPolicy(passive.consecutiveFailures(), passive.ejectionTime());
+        return new PassiveHealthPolicy(passive.consecutiveFailures(), passive.ejectionTime(), registry,
+                passive.maxEjectionPercent());
     }
 
     @Bean(destroyMethod = "stop")

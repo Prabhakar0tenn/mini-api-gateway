@@ -27,6 +27,19 @@ gateway:
     passive:
       consecutive-failures: 3  # failed real requests in a row before ejection
       ejection-time: 30s
+      max-ejection-percent: 50 # never eject more than half of the backends at once
+  resilience:
+    circuit-breaker:           # one breaker per backend
+      window-size: 10          # remember the last 10 calls
+      minimum-calls: 5         # do not judge before 5 calls
+      failure-rate-percent: 50 # open when >= 50% of the window failed
+      open-duration: 10s       # stay OPEN this long, then probe
+      half-open-probes: 3      # probe calls allowed in HALF_OPEN; all must succeed
+    retry:                     # only GET/HEAD/PUT/DELETE are ever retried
+      max-attempts: 3          # total tries including the first
+      initial-backoff: 50ms    # wait limit before the 2nd try; doubles each time (full jitter)
+      multiplier: 2.0
+      max-backoff: 1s
   rate-limit:
     enabled: true
     algorithm: TOKEN_BUCKET

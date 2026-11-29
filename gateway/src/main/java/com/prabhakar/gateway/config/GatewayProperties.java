@@ -21,6 +21,7 @@ public record GatewayProperties(
         @DefaultValue LoadBalancing loadBalancing,
         @DefaultValue RateLimit rateLimit,
         @DefaultValue Health health,
+        @DefaultValue Resilience resilience,
         List<BackendEntry> backends) {
 
     public GatewayProperties {
@@ -64,7 +65,27 @@ public record GatewayProperties(
         /** Real-traffic check: eject a backend after N consecutive proxied failures. */
         public record Passive(
                 @DefaultValue("3") int consecutiveFailures,
-                @DefaultValue("30s") Duration ejectionTime) {
+                @DefaultValue("30s") Duration ejectionTime,
+                @DefaultValue("50") int maxEjectionPercent) {
+        }
+    }
+
+    public record Resilience(@DefaultValue CircuitBreaker circuitBreaker, @DefaultValue Retry retry) {
+
+        /** One breaker per backend. See CircuitBreakerSettings for the meaning of each value. */
+        public record CircuitBreaker(
+                @DefaultValue("10") int windowSize,
+                @DefaultValue("5") int minimumCalls,
+                @DefaultValue("50") int failureRatePercent,
+                @DefaultValue("10s") Duration openDuration,
+                @DefaultValue("3") int halfOpenProbes) {
+        }
+
+        public record Retry(
+                @DefaultValue("3") int maxAttempts,
+                @DefaultValue("50ms") Duration initialBackoff,
+                @DefaultValue("2.0") double multiplier,
+                @DefaultValue("1s") Duration maxBackoff) {
         }
     }
 

@@ -48,7 +48,9 @@ class PassiveHealthIntegrationTest {
     private BackendRegistry registry;
 
     private HttpResponse<String> get() throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/hello")).GET().build();
+        // POST on purpose: POST is never retried, so each request really lands on the backend chosen by round robin.
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/hello"))
+                .POST(HttpRequest.BodyPublishers.noBody()).build();
         return HttpClient.newHttpClient().send(request, BodyHandlers.ofString());
     }
 

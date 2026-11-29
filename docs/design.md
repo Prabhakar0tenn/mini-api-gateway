@@ -8,7 +8,7 @@ GitHub and VS Code (Markdown Preview Mermaid) render these. Updated at every ste
 | Rate limiter + filter | 2 | done |
 | Weighted RR, Least Connections, Consistent Hash | 3 | done |
 | Health checks (active + passive) | 4 | done |
-| Circuit breaker + retry | 5 | planned |
+| Circuit breaker + retry | 5 | done |
 | Metrics + admin API | 6 | planned |
 | Load tester | 7 | planned |
 | Sliding window limiter | 8 | planned |
@@ -393,6 +393,103 @@ sequenceDiagram
     V-->>HC: true/false per backend
     HC->>HC: update streaks, flip state if K failures or M successes
     HC->>HC: forget streaks of removed backends
+```
+
+## 3e. LLD — resilience (step 5)
+
+```mermaid
+classDiagram
+    class CircuitBreaker {
+        -volatile State state
+        -volatile long openedAtNanos
+        -volatile int probesIssued
+        -boolean[] window
+        +allowsTraffic() boolean
+        +tryAcquirePermission() boolean
+        +recordSuccess()
+        +recordFailure()
+        +state() State
+    }
+    class State {
+        <<enum>>
+        CLOSED
+        OPEN
+        HALF_OPEN
+    }
+    class CircuitBreakerSettings {
+        <<record>>
+        windowSize
+        minimumCalls
+        failureRatePercent
+        openDuration
+        halfOpenProbes
+    }
+    class RetryPolicy {
+        -maxAttempts
+        -initialBackoff
+        -multiplier
+        -maxBackoff
+        +canRetry(method, attemptsMade) boolean
+        +backoff(attemptsMade) Duration
+        +isIdempotent(method) boolean
+    }
+    class Backend {
+        +circuitBreaker() CircuitBreaker
+        +isAvailable() boolean
+    }
+    class ProxyService {
+        +forward(ProxyRequest) ProxyResponse
+        -attempt(backend, request) Outcome
+        -selectBackend(request, tried, denied)
+    }
+    CircuitBreaker --> State
+    CircuitBreaker --> CircuitBreakerSettings
+    CircuitBreaker --> TimeSource
+    Backend --> CircuitBreaker
+    ProxyService --> RetryPolicy
+    ProxyService --> LoadBalancerManager
+    ProxyService --> PassiveHealthPolicy
+    ProxyService ..> CircuitBreaker : permission and results
+```
+
+### Circuit breaker state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> CLOSED
+    CLOSED --> OPEN: failure rate over last N calls >= threshold<br/>and at least M calls seen
+    OPEN --> HALF_OPEN: open duration passed<br/>(first caller after cooldown)
+    HALF_OPEN --> CLOSED: all K probes succeeded<br/>(window cleared)
+    HALF_OPEN --> OPEN: any probe failed<br/>(cooldown restarts)
+    note right of OPEN
+        calls refused at once
+        load balancer skips this backend
+    end note
+    note right of HALF_OPEN
+        only K probe calls allowed
+        others are re-routed
+    end note
+```
+
+### Retry loop inside `ProxyService.forward`
+
+```mermaid
+flowchart TD
+    S([forward request]) --> C[choose backend<br/>exclude tried + denied]
+    C --> N{backend found?}
+    N -- no, none tried yet --> E503([503 No healthy backend])
+    N -- no, but some tried --> LAST
+    N -- yes --> B[build backend request<br/>bad request = 400]
+    B --> P{circuit grants permission?}
+    P -- no --> D[add to denied] --> C
+    P -- yes --> A[attempts++<br/>call backend<br/>report success or failure<br/>to breaker + passive health]
+    A --> OK{failed?<br/>IO error, timeout, 5xx}
+    OK -- no --> RET([return response<br/>X-Gateway-Attempts])
+    OK -- yes --> R{idempotent method<br/>and attempts < max?}
+    R -- no --> LAST
+    R -- yes --> W[sleep random 0..backoff limit] --> C
+    LAST{last outcome} -->|IO error or timeout| E5([502 / 504])
+    LAST -->|5xx answer| PASS([pass backend 5xx through])
 ```
 
 ## 4. Request flow (steps 1 and 2)

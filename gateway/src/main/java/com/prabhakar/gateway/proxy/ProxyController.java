@@ -57,6 +57,7 @@ public class ProxyController {
         response.headers().forEach(headers::addAll);
         headers.set("X-Request-Id", requestId);
         headers.set("X-Backend-Id", response.backendId());
+        headers.set("X-Gateway-Attempts", String.valueOf(response.attempts()));
         return ResponseEntity.status(response.status()).headers(headers).body(response.body());
     }
 

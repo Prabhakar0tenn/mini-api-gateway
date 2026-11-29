@@ -55,7 +55,8 @@ class ProxyErrorMappingIntegrationTest {
     @Test
     void returns502WhenBackendRefusesConnectionAnd504WhenBackendIsTooSlow() throws Exception {
         HttpClient client = HttpClient.newHttpClient();
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/hello")).GET().build();
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/hello"))
+                .POST(java.net.http.HttpRequest.BodyPublishers.noBody()).build(); // POST: never retried
 
         // Round robin: the first request that hits the closed port must be 502, the one that hits SLOW must be 504.
         HttpResponse<String> first = client.send(request, BodyHandlers.ofString());

@@ -118,6 +118,23 @@ $env:GATEWAY_HEALTH_ACTIVE_INTERVAL="1s"      # faster detection for demos
 
 Gateway logs (`logs\gateway.log`) show state changes: `Ejecting backend-2 ...`, `backend-2 ... is UNHEALTHY ...`, `... is HEALTHY again`.
 
+## Step 5 contract: retries and circuit breaker
+
+**Retries (only `GET`, `HEAD`, `PUT`, `DELETE`):** if the chosen backend fails (connection error, timeout or HTTP 5xx) the gateway waits a short random time (exponential backoff with jitter) and tries again on a **different** backend, up to 3 tries in total. Clients usually never see the failure. `POST` and `PATCH` are never retried.
+
+New response header on proxied answers: `X-Gateway-Attempts: 2` (how many tries were needed). If all tries fail the last answer is returned (a backend's 5xx unchanged, or 502/504 from the gateway).
+
+**Circuit breaker (per backend):** when ≥ 50 % of a backend's last 10 calls failed (at least 5 calls seen) its circuit opens for 10 s: the gateway stops sending it traffic. If every backend is open, clients get `503` immediately instead of waiting for timeouts. After 10 s three probe requests are allowed; if they succeed the circuit closes.
+
+```powershell
+# flaky backend: /api/fail?rate=0.5 fails half of the calls. GET is retried, so clients mostly see 200:
+1..20 | % { curl.exe -s -o NUL -w "%{http_code} " "http://localhost:8080/api/fail?rate=0.5" }
+# always failing: every try fails on every backend, so you see 500s first, then circuits open and answers become fast 503s
+# (gateway log: "Circuit backend-1 OPEN (failure rate 100% ...)"; after 10 s the probes start)
+1..12 | % { curl.exe -s -o NUL -w "%{http_code} " "http://localhost:8080/api/fail?rate=1" }
+curl.exe -i "http://localhost:8080/api/hello"      # look at X-Gateway-Attempts
+```
+
 ## Demo backend contract (direct, ports 8081-8083)
 
 | Endpoint | Behaviour |
@@ -150,4 +167,12 @@ Start an instance: `java -jar demo-backend\target\demo-backend-0.0.1-SNAPSHOT.ja
 | `gateway.health.active.healthy-threshold` | 2 | good pings in a row to mark HEALTHY |
 | `gateway.health.passive.consecutive-failures` | 3 | failed real requests in a row to eject |
 | `gateway.health.passive.ejection-time` | 30s | how long an ejected backend is skipped |
+| `gateway.health.passive.max-ejection-percent` | 50 | never eject more than this share of backends at once |
+| `gateway.resilience.circuit-breaker.window-size` | 10 | calls remembered per backend |
+| `gateway.resilience.circuit-breaker.minimum-calls` | 5 | calls needed before judging |
+| `gateway.resilience.circuit-breaker.failure-rate-percent` | 50 | open at this failure percentage |
+| `gateway.resilience.circuit-breaker.open-duration` | 10s | how long the circuit stays OPEN |
+| `gateway.resilience.circuit-breaker.half-open-probes` | 3 | probe calls in HALF_OPEN |
+| `gateway.resilience.retry.max-attempts` | 3 | total tries (first + retries) |
+| `gateway.resilience.retry.initial-backoff` / `multiplier` / `max-backoff` | 50ms / 2.0 / 1s | wait limit before a retry, growth, cap |
 | `gateway.backends[n].url / weight` | 3 local demo backends | initial backends |

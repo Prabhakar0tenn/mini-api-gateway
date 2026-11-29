@@ -444,6 +444,9 @@ A: `System.nanoTime()` can wrap around and has an arbitrary origin; the subtract
 **Q: What is probation (the streak is not reset on ejection)?**
 A: When the ejection ends the backend gets traffic again; if it still fails, one failure re-ejects it because its streak is already ≥ threshold. A success clears the streak. So a dead backend costs one request per ejection window.
 
+**Q: Can passive ejection make an outage worse? How did you prevent that?**
+A: Yes. While testing I saw retries multiply failures so all 3 backends got ejected and every client got 503. I added a max-ejection-percent cap (default 50%, like Envoy's outlier detection): never eject so many backends that more than that share of the fleet is out; a lone backend is never ejected. A degraded backend is better than none.
+
 **Q: Why count 5xx as failures? Downside?**
 A: It matches "request failed" and the circuit breaker. Downside: a backend with a single broken route returning 500 could be ejected entirely. A stricter policy counts only connection errors/timeouts, or tracks per route.
 
@@ -464,7 +467,84 @@ A: They finish normally (they hold the `Backend` object). New requests will not 
 A: Index by id (map), incremental ring/weights, shard health checks. For this scope a list is fine.
 
 ## 9. Package `resilience` (step 5)
-*(filled in step 5)*
+
+### Circuit breaker concepts
+**Q: What problem does a circuit breaker solve?**
+A: When a backend is failing or slow, callers keep waiting for timeouts, pile up threads/connections and make the outage worse (cascading failure). The breaker detects the failure rate, stops sending traffic (fail fast), and later tests the backend carefully.
+
+**Q: Explain the three states.**
+A: CLOSED: normal, results recorded. OPEN: calls refused immediately for a cooldown. HALF_OPEN: a few probe calls allowed; all succeed → CLOSED, any fail → OPEN again.
+
+**Q: How many requests do you allow in HALF_OPEN and why?**
+A: A configurable small number (default 3). Enough evidence that the backend is really back, but few enough not to flood a backend that is still fragile. Excess callers are refused and re-routed to other backends.
+
+**Q: Why failure rate and a minimum number of calls rather than "1 failure opens"?**
+A: One failure out of one call is 100% but meaningless. Minimum calls avoids opening on noise; a rate over a window handles flaky backends that never fail N times in a row.
+
+**Q: How is the window implemented?**
+A: A fixed-size ring buffer of booleans plus a running failure counter. Writing a new result overwrites the oldest; if the old one was a failure the counter is decremented. O(1) per result, no allocation.
+
+**Q: Why `synchronized` here when the token bucket is lock-free?**
+A: Breaker transitions change several fields together (state, window, probe counters); atomics cannot make that one step. The critical section is tiny, no I/O, and there is one lock per backend. Reads on the hot path (`allowsTraffic`) are lock-free through volatile fields.
+
+**Q: What does `allowsTraffic()` vs `tryAcquirePermission()` mean?**
+A: `allowsTraffic()` is a cheap peek used by the load balancer to skip open circuits; it reserves nothing. `tryAcquirePermission()` actually takes a probe slot (HALF_OPEN) under the lock. A peek can say yes and the acquire say no if another thread took the slot; the proxy then picks a different backend.
+
+**Q: How does OPEN become HALF_OPEN without a timer?**
+A: Lazily: the first call after the open duration moves the state. Less machinery and deterministic in tests with a fake clock.
+
+**Q: What if the permission is acquired but the request never reports back?**
+A: In HALF_OPEN the probe slot would leak and the circuit could stay stuck. The proxy guarantees a result is recorded on every path (success, IO error, timeout, interruption).
+
+**Q: What are the known imprecisions?**
+A: A call that started before the circuit opened may report late. Ignored in OPEN; in HALF_OPEN it can count as a probe result. Fix: tag permissions with a generation (what Resilience4j does).
+
+**Q: Circuit breaker vs health check vs retry?**
+A: Health checks: out-of-band pings, decide if a backend is alive. Passive ejection: quick reaction to consecutive failures. Circuit breaker: statistics over real traffic with controlled recovery. Retry: handle a single transient failure for one request. They complement each other.
+
+**Q: Per-backend or global breaker?**
+A: Per backend, so one bad server does not stop traffic to healthy ones. Finer (per route/endpoint) is possible but more state.
+
+**Q: What does the client see when everything is open?**
+A: 503 immediately instead of waiting for timeouts. That is the point of failing fast.
+
+### Retry concepts
+**Q: Which requests can you retry and why?**
+A: Idempotent methods: GET, HEAD, PUT, DELETE: repeating them gives the same state. POST/PATCH are not: a retry might execute twice (double order, double charge). Even for GET make sure the failure is not "slow success".
+
+**Q: Why exponential backoff?**
+A: Gives the failing backend time to recover; waiting longer each time reduces pressure. Capped so a user is not waiting forever.
+
+**Q: What is jitter and why full jitter?**
+A: Randomising the wait. Without it, all clients that failed at the same moment retry at the same moments, producing synchronized waves (thundering herd). Full jitter (random between 0 and the backoff limit) spreads them best.
+
+**Q: Why retry on a different backend?**
+A: The failure may be specific to that server; another one likely works. I exclude already-tried backends via `RequestContext`; if no other is available, I fall back to the same one.
+
+**Q: What is a retry storm and how would you limit it?**
+A: When many requests all retry during an outage, traffic multiplies (up to max-attempts ×) and can kill a recovering backend. Limits: small max-attempts, jitter, circuit breaker, and a retry budget (e.g. retries ≤ 10% of requests). Budget not implemented; I would add it next.
+
+**Q: What if retried request had a body?**
+A: Possible because I buffer the body as `byte[]`; with streaming bodies retries would be impossible.
+
+**Q: Does a timeout count as retryable?**
+A: Yes for idempotent methods, but total latency can reach attempts × timeout. Trade-off documented.
+
+**Q: How do you test backoff deterministically?**
+A: `RetryPolicy` takes an injectable random source and exposes `backoffLimit()`, a pure function. Integration tests set `initial-backoff=1ms`.
+
+### `ProxyService` retry loop
+**Q: Walk through `forward` with a failing backend.**
+A: Choose a backend excluding tried/denied ones → build request → ask breaker permission (else mark denied and choose again, not counted as an attempt) → attempt; report success/failure to breaker and passive policy → if failed and method idempotent and attempts < max, sleep backoff and loop → at the end return last response/error, or 503 if nothing could be tried.
+
+**Q: Why build the backend request before asking the breaker for permission?**
+A: If building throws (illegal header, bad method) a permission would be held with no result, and that is the client's fault anyway.
+
+**Q: What status does the client see if all attempts fail?**
+A: Whatever the last attempt produced: a backend 5xx unchanged, or 502/504 for network problems. 503 only if no backend could be tried at all.
+
+**Q: Where would metrics for retries go?**
+A: Per-attempt counters on `Backend` (requests, failures) and the `X-Gateway-Attempts` header; step 6 adds aggregate metrics.
 
 ## 10. Packages `metrics` and `admin` (step 6)
 *(filled in step 6)*

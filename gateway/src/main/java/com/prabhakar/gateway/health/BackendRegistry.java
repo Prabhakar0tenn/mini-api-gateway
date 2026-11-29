@@ -9,6 +9,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.prabhakar.gateway.common.SystemTimeSource;
 import com.prabhakar.gateway.common.TimeSource;
 import com.prabhakar.gateway.lb.RequestContext;
+import com.prabhakar.gateway.resilience.CircuitBreaker;
+import com.prabhakar.gateway.resilience.CircuitBreakerSettings;
 
 /**
  * The single source of truth for "which backends exist".
@@ -20,13 +22,19 @@ import com.prabhakar.gateway.lb.RequestContext;
 public class BackendRegistry {
 
     private final TimeSource time;
+    private final CircuitBreakerSettings circuitBreakerSettings;
     private final AtomicInteger idSequence = new AtomicInteger();
 
     // Immutable list swapped atomically. Readers never see a half-updated list.
     private volatile List<Backend> backends = List.of();
 
-    public BackendRegistry(TimeSource time) {
+    public BackendRegistry(TimeSource time, CircuitBreakerSettings circuitBreakerSettings) {
         this.time = time;
+        this.circuitBreakerSettings = circuitBreakerSettings;
+    }
+
+    public BackendRegistry(TimeSource time) {
+        this(time, CircuitBreakerSettings.defaults());
     }
 
     /** Convenience for tests that do not care about time. Production code injects the shared TimeSource. */
@@ -40,7 +48,9 @@ public class BackendRegistry {
         if (weight < 1) {
             throw new IllegalArgumentException("weight must be >= 1");
         }
-        Backend backend = new Backend("backend-" + idSequence.incrementAndGet(), uri, weight, time);
+        String id = "backend-" + idSequence.incrementAndGet();
+        // Every backend gets its OWN breaker: one failing server must not block the healthy ones.
+        Backend backend = new Backend(id, uri, weight, time, new CircuitBreaker(id, circuitBreakerSettings, time));
         // synchronized is fine here: admin writes are rare and never on the request path.
         // It stops two concurrent adds from overwriting each other's new list.
         synchronized (this) {

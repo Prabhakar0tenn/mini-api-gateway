@@ -393,4 +393,106 @@ gateway:
 - Active check only looks at the HTTP status of `/health`, not at body or latency.
 - Failed request is not retried yet (step 5), so the user whose request hit the dying backend sees the error.
 
+## Step 5 — Circuit breaker (own implementation) + retry with backoff and jitter
+
+**Branch:** `step-5-circuit-breaker-retry` (created from step 4)
+
+### What was built
+
+```text
+resilience/CircuitBreakerSettings  window, min calls, failure %, open duration, probes (validated record)
+resilience/CircuitBreaker          CLOSED / OPEN / HALF_OPEN state machine, one per backend
+resilience/RetryPolicy             idempotent-only, max attempts, exponential backoff + full jitter
+health/Backend                     owns a CircuitBreaker; isAvailable() also requires circuit.allowsTraffic()
+health/BackendRegistry             creates one breaker per backend from the shared settings
+proxy/ProxyService                 retry loop: choose -> build -> permission -> attempt -> report -> maybe retry
+proxy/ProxyController              + X-Gateway-Attempts response header
+config                             gateway.resilience.circuit-breaker.* and gateway.resilience.retry.*
+```
+
+### How the circuit breaker works (say this in an interview)
+
+```text
+CLOSED  --(failure rate >= X% of last N calls, at least M calls)-->  OPEN
+OPEN    --(open duration has passed; first caller starts probing)-->  HALF_OPEN
+HALF_OPEN --(all K probes succeeded)--> CLOSED        --(any probe failed)--> OPEN (cooldown restarts)
+```
+
+- **CLOSED**: normal traffic. A ring buffer remembers the last N results. When at least `minimum-calls` are in the window and the failure percentage reaches the threshold, the circuit opens.
+- **OPEN**: calls are refused immediately (no waiting on a dead backend). The load balancer does not even pick the backend (`allowsTraffic()` is false). If every backend is open, the client gets 503 at once.
+- **HALF_OPEN**: only `half-open-probes` real requests are let through as a test (default 3). If they all succeed the circuit closes and the window is cleared; if any fails it re-opens for another full open duration. Limiting probes protects a recovering backend from a flood.
+
+### Design choices and reasoning
+
+**Failure rate over a count-based window, not "N consecutive failures"**
+Passive health ejection already handles "3 in a row". The breaker catches a *flaky* backend (for example `/api/fail?rate=0.5`) that alternates success and failure and would never produce 3 failures in a row. It needs `minimum-calls` before judging, so one early failure cannot open it (1 of 1 = 100%).
+
+**`synchronized` in the circuit breaker (and why it is OK)**
+A transition changes several fields together (state, window, counters). Atomics cannot update that as one step. The block is a few arithmetic operations with no I/O, and each backend has its own breaker, so contention is tiny. This is a documented, deliberate exception to "no locks on the hot path". The token bucket is lock-free because its state fits in ONE immutable object; the breaker's does not (a ring buffer plus counters).
+
+**`allowsTraffic()` is lock-free (volatile reads)**
+Every request asks every backend "are you available?" while load balancing. That must not take a lock. `state`, `openedAtNanos` and `probesIssued` are `volatile` and written under the lock; a slightly stale read is harmless because `tryAcquirePermission()` re-checks under the lock.
+
+**Two-step protocol: peek, then acquire**
+The load balancer only *peeks* (`allowsTraffic`). `ProxyService` then calls `tryAcquirePermission()` which really reserves a probe slot. If many requests peek at the same moment and only 3 probe slots exist, the others get `false` and are re-routed to other backends (`denied` set), and that does not count as a retry attempt.
+
+**Lazy OPEN → HALF_OPEN transition (no timer thread)**
+The first caller after the cooldown performs the transition inside `tryAcquirePermission()`. No scheduler to manage, and it is deterministic with an injected `TimeSource`.
+
+**Every permission must be answered**
+After `tryAcquirePermission()` returns true, exactly one of `recordSuccess()`/`recordFailure()` must follow, otherwise a probe slot would be lost and the circuit would be stuck HALF_OPEN. `ProxyService.attempt` guarantees this for IO errors, timeouts, 5xx, success and thread interruption (interruption is recorded as a failure, conservatively).
+
+**Known simplification: late results**
+A call that started while CLOSED may finish after the circuit opened. In OPEN such results are ignored. In HALF_OPEN a late result from before is counted as a probe result (Resilience4j tracks permits to avoid this). Documented, rare, and does not break safety.
+
+**Same definition of failure everywhere:** IO error, timeout, or HTTP 5xx. 4xx is the caller's mistake and counts as success for the breaker.
+
+**Retry rules (`RetryPolicy`)**
+- Only idempotent methods: GET, HEAD, PUT, DELETE. POST/PATCH are never retried (a retry could create two orders).
+- Retry when the attempt failed (IO error, timeout, 5xx) and attempts < `max-attempts` (default 3 total tries).
+- **Different backend if possible:** the retry excludes backends already tried (`RequestContext.excludedBackendIds`). If no other backend is available it falls back to a backend already tried (if its circuit allows).
+- **Exponential backoff with full jitter:** the wait limit is `initial * multiplier^(n-1)` capped at `max-backoff`; the actual wait is a random value in `[0, limit]`. Jitter spreads retries in time so that many clients that failed together do not hit the recovering backend as one wave (thundering herd).
+- `ThreadLocalRandom` is looked up on every call (it must be used from the calling thread) and avoids a shared lock; the random source is injectable so tests are predictable.
+- Sleeping happens with `Thread.sleep` on a virtual thread, which is cheap. Interruption stops retrying.
+- When retries are used up the last answer is returned: a 5xx is passed through, an IO error becomes 502/504.
+
+**Interaction of the three protections**
+Passive ejection (3 in a row, 30 s) reacts fastest. The breaker (rate over a window) catches flaky backends and fails fast. Active checks bring a backend back. All three are folded into `Backend.isAvailable()`.
+
+**`X-Gateway-Attempts` header**
+Shows how many tries a request needed. Great for demos and for tests (asserted in `RetryIntegrationTest`).
+
+### Tests
+
+| Test | What it proves |
+| --- | --- |
+| `CircuitBreakerTest` (14, fake clock) | closed by default; no judgement before min calls; opens at the threshold; window slides (old failures forgotten); stays open until duration passes; first call after cooldown is HALF_OPEN; only K probes allowed; all probes succeed → CLOSED with a clean window; failed probe → OPEN and cooldown restarts; late results ignored while OPEN; **100 threads race for probes, exactly K granted**; settings validation |
+| `RetryPolicyTest` (8) | idempotent only, max attempts, doubling + cap, random within [0, limit], jitter varies, injectable random, zero backoff |
+| `RetryIntegrationTest` | GET retried until success (3 attempts, 3 backend hits), gives up after max attempts and passes the 5xx through, POST never retried, PUT/DELETE retried |
+| `RetryOnDifferentBackendIntegrationTest` | clients always get 200 from the good backend although the other always fails; attempts add up to total hits |
+| `CircuitBreakerIntegrationTest` | real HTTP: 2 failures open the circuit → next request is a 503 that does **not** reach the backend → backend heals → after the open duration one probe closes the circuit |
+
+### Config
+
+```yaml
+gateway:
+  resilience:
+    circuit-breaker: { window-size: 10, minimum-calls: 5, failure-rate-percent: 50, open-duration: 10s, half-open-probes: 3 }
+    retry: { max-attempts: 3, initial-backoff: 50ms, multiplier: 2.0, max-backoff: 1s }
+```
+
+### Existing tests adjusted
+
+`PassiveHealthIntegrationTest` and `ProxyErrorMappingIntegrationTest` now use POST: GET would be retried on the other backend and hide the failure they want to observe. That change is itself evidence that retries work.
+
+### Found by manual testing: a guard against ejecting the whole fleet
+
+Running the real stack with `/api/fail?rate=0.5` showed that retries multiply the number of failures the passive policy sees, so within a few requests **all three** backends were ejected and every client got 503 for 30 s: a partial problem became a total outage. Fix (same idea as Envoy's `max_ejection_percent`): `PassiveHealthPolicy` now takes the registry and `gateway.health.passive.max-ejection-percent` (default 50) and refuses to eject a backend if that would put more than that share of the fleet out. With 3 backends at most 1 can be ejected; a lone backend is never ejected. Covered by two new tests in `PassiveHealthPolicyTest`. The circuit breaker is intentionally NOT capped: when every circuit is open, failing fast with 503 is the designed behaviour.
+
+### Known limitations
+
+- Retry budget (limit total retries to avoid retry storms across many requests) is not implemented. Mention it as the next improvement.
+- Timeouts are retried like other failures, so a slow backend can triple the latency (3 × request timeout) for a GET.
+- No per-route breaker, only per backend.
+
 <!-- APPEND-NEXT-STEP -->
