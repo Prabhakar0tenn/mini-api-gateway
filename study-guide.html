@@ -1,0 +1,2289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini API Gateway: Complete Study Guide (Beginner to Interview-Ready)</title>
+<style>
+:root{
+  --bg:#f6f8fb; --card:#ffffff; --text:#1c2733; --muted:#5b6b7c; --line:#dde4ec;
+  --brand:#2563eb; --brand2:#7c3aed; --ok:#15803d; --warn:#b45309; --bad:#b91c1c;
+  --info-bg:#eaf2ff; --tip-bg:#e8f7ee; --warn-bg:#fff4e0; --hard-bg:#fdeaea; --code-bg:#0f172a; --code-text:#e2e8f0;
+  --side:#0f172a; --side-text:#cbd5e1;
+}
+body.dark{
+  --bg:#0b1220; --card:#121b2e; --text:#e5edf7; --muted:#93a4b8; --line:#243349;
+  --info-bg:#10223f; --tip-bg:#0f2a1c; --warn-bg:#33240b; --hard-bg:#331414; --code-bg:#050913;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.65;font-size:16px}
+#progress{position:fixed;top:0;left:0;height:4px;background:linear-gradient(90deg,var(--brand),var(--brand2));width:0;z-index:100}
+aside{position:fixed;top:0;left:0;bottom:0;width:300px;background:var(--side);color:var(--side-text);overflow-y:auto;padding:16px 12px 40px;z-index:50}
+aside h2{font-size:15px;margin:4px 6px 10px;color:#fff;letter-spacing:.3px}
+aside input{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff;margin-bottom:10px}
+aside a{display:block;color:var(--side-text);text-decoration:none;padding:5px 8px;border-radius:6px;font-size:13.5px}
+aside a:hover{background:#1e293b;color:#fff}
+aside a.active{background:var(--brand);color:#fff}
+aside a.sub{padding-left:22px;font-size:12.5px;opacity:.9}
+aside .grp{margin:12px 6px 4px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#64748b}
+aside .tools{display:flex;gap:6px;margin:0 0 10px}
+aside .tools button{flex:1;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px;cursor:pointer;font-size:12px}
+main{margin-left:300px;padding:30px 40px 120px;max-width:1200px}
+@media(max-width:900px){aside{position:static;width:auto;height:auto}main{margin-left:0;padding:16px}}
+.hero{background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff;border-radius:18px;padding:34px 34px;margin-bottom:26px;box-shadow:0 10px 30px rgba(37,99,235,.25)}
+.hero h1{margin:0 0 8px;font-size:34px;line-height:1.2}
+.hero p{margin:6px 0;font-size:17px;opacity:.95}
+.pill{display:inline-block;background:rgba(255,255,255,.18);padding:3px 11px;border-radius:999px;font-size:13px;margin:4px 6px 0 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 30px;margin:0 0 26px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+section>h2{margin-top:0;font-size:27px;border-bottom:3px solid var(--brand);padding-bottom:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+section>h2 .num{background:var(--brand);color:#fff;border-radius:10px;padding:1px 12px;font-size:20px}
+h3{font-size:20px;margin:28px 0 8px;color:var(--brand)}
+body.dark h3{color:#8ab4ff}
+h4{font-size:16.5px;margin:20px 0 6px}
+p{margin:9px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}
+li{margin:4px 0}
+code{background:rgba(100,116,139,.18);padding:1px 6px;border-radius:5px;font-family:Consolas,"Cascadia Code",monospace;font-size:.92em}
+pre{background:var(--code-bg);color:var(--code-text);border-radius:12px;padding:16px 18px;overflow:auto;font-size:13.5px;line-height:1.55;margin:12px 0;position:relative}
+pre code{background:none;padding:0;color:inherit;font-size:inherit}
+.codewrap{position:relative}
+.codewrap .cap{font-size:12px;color:var(--muted);margin:10px 0 -6px;font-family:Consolas,monospace}
+.copy{position:absolute;top:8px;right:8px;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;font-size:11px;padding:3px 8px;cursor:pointer;opacity:.8}
+.copy:hover{opacity:1}
+.box{border-radius:12px;padding:12px 16px;margin:14px 0;border-left:6px solid;}
+.box>b:first-child{display:block;margin-bottom:2px}
+.info{background:var(--info-bg);border-color:var(--brand)}
+.tip{background:var(--tip-bg);border-color:var(--ok)}
+.warn{background:var(--warn-bg);border-color:var(--warn)}
+.hard{background:var(--hard-bg);border-color:var(--bad)}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:rgba(37,99,235,.12)}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:14px 0;overflow:auto;text-align:center;cursor:zoom-in}
+.diagram svg{max-width:100%;height:auto}
+.dcap{font-size:13px;color:var(--muted);margin:-6px 0 12px;text-align:center}
+details{border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin:8px 0;background:rgba(100,116,139,.06)}
+details summary{cursor:pointer;font-weight:600}
+details[open] summary{margin-bottom:6px}
+.io{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
+.io>div{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:rgba(100,116,139,.05)}
+.io h5{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12.5px;margin:2px 3px 2px 0;background:rgba(100,116,139,.1)}
+.read{margin-top:22px;padding-top:12px;border-top:1px dashed var(--line);font-size:14px;color:var(--muted)}
+.read label{cursor:pointer}
+.steps{counter-reset:s;list-style:none;margin-left:0}
+.steps>li{counter-increment:s;position:relative;padding:8px 10px 8px 46px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:rgba(100,116,139,.05)}
+.steps>li::before{content:counter(s);position:absolute;left:10px;top:8px;width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;text-align:center;line-height:26px;font-weight:700;font-size:14px}
+.kbd{border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:0 6px;font-family:Consolas,monospace;font-size:.9em;background:var(--card)}
+#lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;padding:30px;overflow:auto;cursor:zoom-out}
+#lightbox .inner{background:#fff;border-radius:12px;padding:16px;margin:auto;max-width:96vw}
+#lightbox svg{width:100%;height:auto;max-width:none}
+.small{font-size:13.5px;color:var(--muted)}
+@media print{aside,#progress{display:none}main{margin:0}section{break-inside:avoid-page}}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<aside id="toc">
+  <h2>📘 Mini API Gateway<br><span style="font-weight:400;font-size:12px;color:#94a3b8">Study Guide: padho aur interview-ready ho jao</span></h2>
+  <div class="tools">
+    <button onclick="toggleDark()">🌓 Dark / Light</button>
+    <button onclick="window.print()">🖨 Print</button>
+  </div>
+  <input id="tocSearch" placeholder="🔎 search topic (e.g. circuit, retry)...">
+  <div id="tocLinks"></div>
+  <p class="small" style="margin:14px 6px;color:#64748b">Tip: har diagram pe click karo, bada ho jayega. Har chapter ke end mein "✔ Padh liya" tick karo, progress save hoti hai.</p>
+</aside>
+<main>
+
+<div class="hero" id="top">
+  <h1>Mini API Gateway: Poora Project, Ek Hi Jagah</h1>
+  <p>Ye guide ek beginner ke liye hai jo Spring Boot abhi seekh raha hai. Pehle bada picture, phir ek-ek module, phir ek-ek hard file ka code line by line, phir interview ki tayyari.</p>
+  <span class="pill">Java 21</span><span class="pill">Spring Boot 4.2</span><span class="pill">Virtual threads</span><span class="pill">173 tests</span><span class="pill">0 external libraries for the logic</span>
+</div>
+
+<section id="howto">
+  <h2><span class="num">0</span> Is guide ko kaise padhna hai</h2>
+  <div class="box info"><b>Language ka rule</b>Explanation Hinglish mein hai, technical words (class names, terms) English mein, kyunki interview mein wahi bolne hain.</div>
+  <h3>Padhne ka sabse easy order</h3>
+  <ol class="steps">
+    <li><b>Chapter 1 se 3</b> (30 min): project kya hai, Spring Boot ke basics, Java concurrency ke basics. Yahan ruk-ruk ke padho, yahi foundation hai.</li>
+    <li><b>Chapter 4</b> (15 min): poora connected graph. Kaun kisko data deta hai. Is chapter ko 2-3 baar dekho.</li>
+    <li><b>Chapter 5 se 14</b>: ek-ek module. Har module mein same format hai: <i>Kya karta hai, Input/Output, Files, Hard code explained, Interview questions</i>.</li>
+    <li><b>Chapter 15</b>: ek request ki poori zindagi, numbers ke saath (sab kuch jod dega).</li>
+    <li><b>Chapter 16 se 21</b>: tests, hands-on labs, debug guide, interview pitch, self-quiz aur glossary.</li>
+  </ol>
+  <div class="box tip"><b>Learning trick</b>Har module padhne ke baad code editor mein wo file khol ke dekho. File ka path har jagah likha hai. Code samajh aa gaya to explain karna aasan ho jata hai, aur interview mein yahi pucha jata hai.</div>
+  <h3>Is guide mein jo boxes milenge</h3>
+  <div class="box info"><b>ℹ Info</b>Extra context ya definition.</div>
+  <div class="box tip"><b>💡 Tip / Analogy</b>Real-life example se samajhne ke liye.</div>
+  <div class="box warn"><b>⚠ Dhyan rakho</b>Common galti ya trade-off.</div>
+  <div class="box hard"><b>🔥 Hard part</b>Jo cheez beginner ko sabse mushkil lagti hai, uski detail explanation.</div>
+</section>
+
+<section id="ch1" data-group="Foundation">
+  <h2><span class="num">1</span> Ye project hai kya? (Big picture)</h2>
+
+  <h3>1.1 Ek line mein</h3>
+  <p><b>API Gateway</b> = ek "darwaza" jisse se saare clients guzarte hain. Client ko sirf ek address pata hota hai (<code>localhost:8080</code>). Peeche kitne servers hain, kaun sa chal raha hai, kaun mara hua hai, ye client ko nahi pata. Gateway ye sab sambhalta hai.</p>
+
+  <div class="box tip"><b>💡 Analogy: Hotel ka reception + security</b>
+    Aap hotel mein jaate ho. Reception (gateway) pe ek hi desk hai.<br>
+    • Security guard pehle dekhta hai ki aap bahut baar andar-bahar to nahi kar rahe → <b>Rate limiter</b> (zyada ho gaya to "429 ruko")<br>
+    • Reception decide karta hai kis room-service staff ko bhejna hai → <b>Load balancer</b><br>
+    • Wo dekhta hai kaun sa staff beemar/busy hai, usko nahi bhejta → <b>Health check + Circuit breaker</b><br>
+    • Agar ek staff fail ho gaya, to dusre ko bhejta hai → <b>Retry</b><br>
+    • Manager ke paas ek register hai: kitne guest aaye, kitna time laga → <b>Metrics</b><br>
+    • Manager ke paas ek chaabi hai jisse wo staff add/remove kar sakta hai → <b>Admin API</b>
+  </div>
+
+  <h3>1.2 Is project mein kya-kya hai</h3>
+  <table>
+    <tr><th>Feature</th><th>Kya problem solve karta hai</th><th>Kahan hai (package)</th></tr>
+    <tr><td>Reverse proxy</td><td>Request ko sahi backend tak pahunchana aur jawab wapas lana</td><td><code>proxy</code></td></tr>
+    <tr><td>Load balancing (4 algorithms)</td><td>Kaun sa backend chunna</td><td><code>lb</code></td></tr>
+    <tr><td>Rate limiting (2 algorithms)</td><td>Ek client bahut zyada request na bheje</td><td><code>ratelimit</code></td></tr>
+    <tr><td>Health checks</td><td>Mare hue backend ko pehchanna</td><td><code>health</code></td></tr>
+    <tr><td>Circuit breaker + retry</td><td>Kharab backend ko rest dena, fail hone pe dobara try karna</td><td><code>resilience</code></td></tr>
+    <tr><td>Metrics</td><td>Kitni traffic, kitna slow, kitne errors</td><td><code>metrics</code></td></tr>
+    <tr><td>Admin API</td><td>Runtime pe settings badalna</td><td><code>admin</code></td></tr>
+    <tr><td>Demo backend</td><td>Test ke liye nakli server (slow/fail kar sakta hai)</td><td>module <code>demo-backend</code></td></tr>
+    <tr><td>Load tester</td><td>Traffic generate karke numbers measure karna</td><td>module <code>load-tester</code></td></tr>
+  </table>
+
+  <h3>1.3 Rules jo project ne follow kiye (aur kyun)</h3>
+  <ul>
+    <li><b>Spring Cloud Gateway / Resilience4j / Bucket4j / Redis nahi.</b> Sab khud likha. <i>Kyun:</i> resume pe "config kiya" nahi, "bana ke dikhaya" dikhna chahiye.</li>
+    <li><b>Sab kuch memory (RAM) mein.</b> Database nahi. <i>Kyun:</i> simple, fast. Trade-off: restart pe data jaata hai, aur 2 gateways ke counters alag honge.</li>
+    <li><b>Spring MVC + virtual threads</b> (WebFlux nahi). <i>Kyun:</i> simple blocking code likho, phir bhi hazaron requests handle ho jaati hain (Chapter 3 mein samjhaunga).</li>
+    <li><b>Time ek interface se aata hai (<code>TimeSource</code>).</b> <i>Kyun:</i> tests mein nakli clock chala sakte hain, <code>Thread.sleep</code> nahi lagana padta.</li>
+  </ul>
+
+  <h3>1.4 Folder structure (repo ka nakshaa)</h3>
+  <script type="text/plain" class="src" data-lang="text" data-cap="repo root">
+mini-api-gateway/
+├── pom.xml                 ← parent Maven file (3 modules ko jodta hai)
+├── gateway/                ← ASLI PROJECT (sab features yahin)
+│   └── src/main/java/com/prabhakar/gateway/
+│       ├── GatewayApplication.java   ← main(), yahan se app start hota hai
+│       ├── config/       ← settings (YAML → Java) + beans banana
+│       ├── common/       ← TimeSource (clock)
+│       ├── proxy/        ← request forward karna
+│       ├── lb/           ← load balancer algorithms
+│       ├── health/       ← Backend, BackendRegistry, health checks
+│       ├── resilience/   ← CircuitBreaker, RetryPolicy
+│       ├── ratelimit/    ← TokenBucket, SlidingWindow, filter
+│       ├── metrics/      ← counters, histogram, filter
+│       └── admin/        ← /admin API + security filter
+├── demo-backend/           ← nakli backend (port CLI argument se)
+├── load-tester/            ← traffic generator (plain Java)
+├── docs/                   ← diagrams, deployment guide
+├── deploy/                 ← systemd files (EC2 ke liye)
+├── scripts/                ← run-local.ps1, stop-local.ps1
+├── backend.md, frontend.md, Questions.md   ← build log, API contract, interview Qs
+└── study-guide.html        ← YE FILE
+  </script>
+
+  <h3>1.5 Sabse upar ka architecture (ek nazar mein)</h3>
+  <script type="text/plain" class="mm" data-cap="Fig 1.1: Client se backend tak">
+flowchart LR
+    C([Client]) -->|"1. request :8080"| GW
+    subgraph GW["GATEWAY (ek JVM)"]
+        direction TB
+        A["A. MetricsFilter<br/>timer shuru"] --> B["B. RateLimitFilter<br/>zyada hua to 429"]
+        B --> P["C. ProxyService<br/>backend chuno + forward + retry"]
+    end
+    P -->|"2. forward"| S1["Backend 8081"]
+    P --> S2["Backend 8082"]
+    P --> S3["Backend 8083"]
+    S1 -->|"3. jawab"| P
+    P -->|"4. jawab"| C
+    H["HealthChecker<br/>har 5 sec /health ping"] -.-> S1
+    H -.-> S2
+    H -.-> S3
+    O([Operator]) -->|"X-Admin-Key"| AD["Admin API /admin/**"]
+    AD -.->|settings badalta hai| GW
+  </script>
+
+  <div class="box info"><b>Dhyan se dekho</b>3 cheezein <i>request path</i> mein hain (A, B, C). Health checker aur Admin API request path ke <b>bahar</b> hain: wo alag se chalte hain aur sirf shared data (list of backends, settings) badalte hain.</div>
+</section>
+
+<section id="ch2" data-group="Foundation">
+  <h2><span class="num">2</span> Spring Boot ke basics (jo is project mein use hue)</h2>
+  <p>Agar aap Spring Boot mein naye ho to ye chapter sabse important hai. Poore project mein sirf ye ~12 cheezein use hui hain. Inko samajh liya to code padhna aasan ho jayega.</p>
+
+  <h3>2.1 Bean aur Dependency Injection (DI)</h3>
+  <div class="box tip"><b>💡 Analogy</b>Aap restaurant ke manager ho. Aap khud sabzi nahi kaatte, chef ko bulate ho. Spring wo "manager" hai: aap bata do "mujhe ek HttpClient chahiye", Spring bana ke de dega. Spring jo objects banata aur sambhalta hai unko <b>bean</b> kehte hain.</div>
+  <p>Bina Spring ke aap likhte: <code>new ProxyService(new HttpClient(...), new LoadBalancerManager(...), ...)</code>, aur har jagah ye chain banani padti. Spring ye khud karta hai.</p>
+  <script type="text/plain" class="src" data-lang="java" data-cap="proxy/ProxyService.java (constructor injection)">
+@Service                                   // ① Spring ko bolo: is class ka ek object banao (bean)
+public class ProxyService {
+
+    private final HttpClient httpClient;
+    private final LoadBalancerManager loadBalancers;
+
+    // ② Spring constructor dekhta hai, har parameter ke liye bean dhundta hai aur khud pass karta hai
+    public ProxyService(HttpClient httpClient, LoadBalancerManager loadBalancers, ...) {
+        this.httpClient = httpClient;
+        this.loadBalancers = loadBalancers;
+    }
+}
+  </script>
+  <ol>
+    <li><code>@Service</code> = "ye class ek bean hai". (<code>@Component</code> ka hi ek naam hai, matlab same.)</li>
+    <li><b>Constructor injection</b>: dependencies constructor se aati hain aur <code>final</code> hoti hain. Fayda: object kabhi half-ready nahi hota, aur unit test mein bina Spring ke <code>new ProxyService(...)</code> kar sakte ho.</li>
+  </ol>
+
+  <h3>2.2 @Configuration aur @Bean (jab class khud ke control mein nahi, ya custom setup chahiye)</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="config/GatewayConfig.java (chhota hissa)">
+@Configuration                                 // ① "yahan bean banane ke recipes hain"
+@EnableConfigurationProperties(GatewayProperties.class)   // ② settings class ko bhi bean bana do
+public class GatewayConfig {
+
+    @Bean                                      // ③ is method ka return value ek bean ban jayega
+    public HttpClient gatewayHttpClient(GatewayProperties props) {   // ④ props khud inject hoga
+        return HttpClient.newBuilder()
+                .connectTimeout(props.proxy().connectTimeout())
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .version(HttpClient.Version.HTTP_1_1)
+                .executor(Executors.newVirtualThreadPerTaskExecutor())
+                .build();
+    }
+}
+  </script>
+  <p><b>Kab @Bean, kab @Service?</b> <code>HttpClient</code> JDK ki class hai, hum uspe <code>@Service</code> nahi laga sakte. Isliye ek method likh ke "recipe" dete hain. Apni classes jinko sirf constructor chahiye unpe <code>@Service/@Component</code> kaafi hai.</p>
+
+  <h3>2.3 application.yml → Java object (@ConfigurationProperties)</h3>
+  <div class="box hard"><b>🔥 Hard part: YAML Java object kaise ban jata hai?</b>
+    Spring YAML ke keys ko Java ke naamon se match karta hai (kebab-case → camelCase): <code>connect-timeout</code> → <code>connectTimeout</code>. Aur <code>2s</code> ko khud <code>Duration</code> mein, <code>1MB</code> ko <code>DataSize</code> mein badal deta hai.
+  </div>
+  <script type="text/plain" class="src" data-lang="yaml" data-cap="application.yml">
+gateway:
+  proxy:
+    connect-timeout: 2s
+    request-timeout: 10s
+  rate-limit:
+    token-bucket:
+      capacity: 100
+      refill-per-second: 50
+  </script>
+  <script type="text/plain" class="src" data-lang="java" data-cap="config/GatewayProperties.java (chhota hissa)">
+@ConfigurationProperties(prefix = "gateway")          // ① "gateway:" ke neeche ki saari keys yahan aayengi
+public record GatewayProperties(                      // ② record = immutable data class
+        @DefaultValue Proxy proxy,                    // ③ YAML mein na ho to default se banao
+        @DefaultValue RateLimit rateLimit,
+        List<BackendEntry> backends) {
+
+    public record Proxy(
+            @DefaultValue("2s") Duration connectTimeout,       // ④ default value + type conversion
+            @DefaultValue("10s") Duration requestTimeout) {}
+
+    public record RateLimit(@DefaultValue TokenBucket tokenBucket) {}
+    public record TokenBucket(@DefaultValue("100") long capacity,
+                              @DefaultValue("50") double refillPerSecond) {}
+}
+  </script>
+  <ol>
+    <li><b>Record</b> (Java 16+): <code>record Point(int x, int y)</code> automatically constructor, getters (<code>p.x()</code>), equals, toString de deta hai, aur fields <b>immutable</b> hote hain. Immutable = koi thread isko badal nahi sakta = thread-safe. Isliye config records mein hai.</li>
+    <li>Code mein use: <code>props.proxy().connectTimeout()</code>. Koi getter likhna nahi pada.</li>
+    <li><b>Environment variable se override:</b> <code>GATEWAY_RATELIMIT_TOKENBUCKET_CAPACITY=500</code> bhi chalega (Spring ye mapping khud karta hai). EC2 pe isi se secrets daalte hain.</li>
+  </ol>
+
+  <h3>2.4 Request Spring app mein kaise ghusti hai</h3>
+  <script type="text/plain" class="mm" data-cap="Fig 2.1: Ek HTTP request ka rasta (Spring MVC + Tomcat)">
+flowchart LR
+    R([HTTP request]) --> T["Tomcat<br/>(embedded server)<br/>virtual thread deta hai"]
+    T --> F1["Filter 1<br/>AdminKeyFilter"]
+    F1 --> F2["Filter 2<br/>MetricsFilter"]
+    F2 --> F3["Filter 3<br/>RateLimitFilter"]
+    F3 --> D["DispatcherServlet<br/>(Spring ka router)"]
+    D --> C["Controller<br/>ProxyController / AdminController"]
+    C --> S["Service<br/>ProxyService"]
+    S -. exception .-> AD["@RestControllerAdvice<br/>error ko JSON banata hai"]
+  </script>
+  <table>
+    <tr><th>Cheez</th><th>Kaam</th><th>Is project mein</th></tr>
+    <tr><td><b>Filter</b></td><td>Controller se <i>pehle</i> chalta hai. Request ko rok sakta hai (jaise 429, 401). Har request pe.</td><td><code>RateLimitFilter</code>, <code>MetricsFilter</code>, <code>AdminKeyFilter</code></td></tr>
+    <tr><td><b>@RestController</b></td><td>URL ko Java method se jodta hai. Return value JSON/bytes ban ke jaata hai.</td><td><code>ProxyController</code>, <code>AdminController</code>, <code>DemoController</code></td></tr>
+    <tr><td><b>@RequestMapping("/api/**")</b></td><td>Pattern match: /api/ ke neeche kuch bhi. Method nahi diya to GET/POST/PUT/DELETE sab.</td><td><code>ProxyController</code></td></tr>
+    <tr><td><b>@RestControllerAdvice</b></td><td>Controller mein exception aaye to yahan pakdo aur proper response banao.</td><td><code>ProxyExceptionHandler</code>, <code>AdminExceptionHandler</code></td></tr>
+    <tr><td><b>@Order(n)</b></td><td>Filters ka order. Chhota number pehle chalta hai.</td><td>Admin +5, Metrics +10, RateLimit +20</td></tr>
+  </table>
+  <div class="box warn"><b>⚠ Filter vs Controller kab?</b>Jo kaam <i>har request</i> pe, controller se pehle, aur kuch cases mein request rok ke karna ho (rate limit, auth, metrics) wo Filter. Jo business kaam ho wo Controller/Service.</div>
+
+  <h3>2.5 Virtual threads (spring.threads.virtual.enabled=true)</h3>
+  <p>Ek line config. Iske baad Tomcat har request ke liye ek <b>virtual thread</b> deta hai. Iska matlab Chapter 3 mein.</p>
+
+  <h3>2.6 Maven multi-module</h3>
+  <ul>
+    <li>Root <code>pom.xml</code> sirf "parent" hai: <code>&lt;modules&gt;gateway, demo-backend, load-tester&lt;/modules&gt;</code>. Java version aur Spring Boot version ek jagah.</li>
+    <li>Har module ka apna <code>pom.xml</code>. <code>gateway</code> aur <code>demo-backend</code> mein <code>spring-boot-starter-webmvc</code> (Boot 4 mein naam <i>webmvc</i> hai, Boot 3 mein <i>web</i> tha). <code>load-tester</code> mein Spring nahi, sirf JUnit.</li>
+    <li><code>mvnw.cmd</code> = Maven wrapper. Maven install nahi hai to bhi ye khud download karke chala deta hai. <code>.\mvnw.cmd clean verify</code> = sab compile + sab tests.</li>
+    <li><code>spring-boot-maven-plugin</code> jar ko "fat jar" bana deta hai, jisse <code>java -jar gateway.jar</code> chal jaye.</li>
+  </ul>
+
+  <h3>2.7 Tests mein Spring (jo patterns baar-baar dikhenge)</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="test pattern (proxy/ProxyIntegrationTest.java se)">
+@SpringBootTest(webEnvironment = RANDOM_PORT)   // ① poori app asli server pe, random free port pe start karo
+class ProxyIntegrationTest {
+
+    private static final StubBackend STUB_A = new StubBackend("A");   // ② nakli backend (JDK HttpServer)
+
+    @DynamicPropertySource                       // ③ config runtime pe do (stub ka port tab pata chalta hai)
+    static void backends(DynamicPropertyRegistry registry) {
+        registry.add("gateway.backends[0].url", STUB_A::url);
+    }
+
+    @Value("${local.server.port}")               // ④ Spring ne jo random port chuna wo inject karo
+    private int port;
+    // ... phir HttpClient se asli HTTP request bhejo: http://localhost:{port}/api/hello
+}
+  </script>
+  <div class="box tip"><b>💡 Kyun asli HTTP?</b>Isse filters, headers, timeouts sab asli tarike se test hote hain, bilkul waise jaise client dekhega. <code>TestRestTemplate</code> Boot 4.2 mein deprecated hai, isliye JDK ka <code>HttpClient</code> use kiya.</div>
+</section>
+
+<section id="ch3" data-group="Foundation">
+  <h2><span class="num">3</span> Java concurrency ke basics (project ka dil)</h2>
+  <p>Gateway mein <b>hazaron requests ek saath</b> aati hain, aur sab ek hi shared data (backend list, counters) ko chhoo rahi hoti hain. Agar galat tarike se kiya to counters galat ho jaate hain. Ye chapter wo sab tools batata hai jo project mein use hue.</p>
+
+  <h3>3.1 Problem: <code>count++</code> safe kyun nahi?</h3>
+  <div class="box hard"><b>🔥 Race condition</b>
+    <code>count++</code> asal mein 3 kaam hai: <b>(1) padho (2) +1 karo (3) likho</b>.<br>
+    Do threads ek saath: dono ne 5 padha → dono ne 6 likha → ab count 6 hai, 7 hona chahiye tha. Ek update <b>kho gaya</b> (lost update).
+  </div>
+  <script type="text/plain" class="mm" data-cap="Fig 3.1: Lost update">
+sequenceDiagram
+    participant T1 as Thread 1
+    participant M as count (memory)
+    participant T2 as Thread 2
+    T1->>M: padha: 5
+    T2->>M: padha: 5
+    T1->>M: likha: 6
+    T2->>M: likha: 6
+    Note over M: 7 hona chahiye tha, 6 reh gaya
+  </script>
+
+  <h3>3.2 Tools ki table (kaun sa kab)</h3>
+  <table>
+    <tr><th>Tool</th><th>Kya karta hai</th><th>Kab use karein</th><th>Project mein kahan</th></tr>
+    <tr><td><code>AtomicInteger</code></td><td>Read-modify-write ek hi, na-todne-wale step mein. Lock nahi lagta (CPU ka CAS instruction).</td><td>Ek shared counter, bahut threads</td><td><code>Backend.activeConnections</code>, RoundRobin counter</td></tr>
+    <tr><td><code>LongAdder</code></td><td>Counter jo updates ko kai cells mein baant deta hai, padhte waqt jod deta hai.</td><td>Bahut zyada writes, kam reads (metrics)</td><td>Metrics counters, histogram buckets</td></tr>
+    <tr><td><code>volatile</code></td><td>Ek thread ka likha dusre thread ko <i>dikhe</i> (visibility). <b>Atomic nahi hai.</b></td><td>Ek reference/flag, ek writer ya poora object swap</td><td><code>BackendRegistry.backends</code>, <code>LoadBalancerManager.active</code></td></tr>
+    <tr><td><b>Immutable object</b></td><td>Bana ke kabhi badalo mat. Badalna ho to naya banao.</td><td>Jo data bahut threads padhte hain</td><td>Records: <code>RequestContext</code>, <code>BucketState</code>, <code>WindowState</code></td></tr>
+    <tr><td><code>AtomicReference</code> + <code>compareAndSet</code></td><td>"Agar abhi bhi purani value hai to nayi daalo, warna mujhe batao." </td><td>Kai fields saath badalne hon aur lock na chahiye</td><td>TokenBucket, SlidingWindow</td></tr>
+    <tr><td><code>ConcurrentHashMap</code></td><td>Thread-safe map. <code>computeIfAbsent</code> atomic hai.</td><td>Key-wise state</td><td>rate-limit buckets, status counts</td></tr>
+    <tr><td><code>synchronized</code></td><td>Ek waqt mein sirf ek thread andar. Baaki intezaar.</td><td>Jab kai fields ek saath badalne hon aur CAS mushkil ho. Chhota aur I/O-free block.</td><td>BackendRegistry writes, WeightedRR, CircuitBreaker</td></tr>
+    <tr><td>Thread confinement</td><td>Data sirf ek thread chhuye = lock ki zarurat nahi.</td><td>Background task ka private data</td><td>HealthChecker ka streak map</td></tr>
+  </table>
+
+  <h3>3.3 CAS (Compare-And-Swap) ko ek example se samjho</h3>
+  <p>CAS = "agar value abhi bhi <b>X</b> hai tabhi <b>Y</b> kar do, warna rehne do aur mujhe false do." Ye ek CPU instruction hai, isliye beech mein koi ghus nahi sakta.</p>
+  <script type="text/plain" class="src" data-lang="java" data-cap="CAS loop ka pattern (TokenBucket, SlidingWindow, dono mein)">
+while (true) {
+    State current = ref.get();                  // ① abhi ki state padho (immutable object)
+    State next = compute(current);              // ② uske basis pe naya object banao (current ko mat badlo)
+    if (ref.compareAndSet(current, next)) {     // ③ jab tak kisi ne beech mein badla nahi, install kar do
+        return success;
+    }
+    // ④ compareAndSet false = dusre thread ne pehle badal diya. Loop: taaza state se dobara try karo
+}
+  </script>
+  <div class="box tip"><b>💡 Analogy</b>Google Doc mein do log ek hi line edit kar rahe ho. Aap save karte ho to system dekhta hai "jis version pe aapne edit shuru kiya wo abhi bhi latest hai?" Haan to save. Nahi to "refresh karo aur dobara karo". Kisi ko wait nahi karna pada, bas dobara try.</div>
+
+  <h3>3.4 Immutable snapshot + volatile (BackendRegistry ka trick)</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="health/BackendRegistry.java">
+private volatile List<Backend> backends = List.of();        // ① immutable list, volatile reference
+
+public Backend add(String url, int weight) {
+    ...
+    synchronized (this) {                                   // ② sirf WRITERS ek doosre ko rokte hain
+        List<Backend> copy = new ArrayList<>(backends);     // ③ copy banao
+        copy.add(backend);                                  // ④ copy mein badlo
+        backends = List.copyOf(copy);                       // ⑤ nayi immutable list "swap" kar do
+    }
+    return backend;
+}
+
+public List<Backend> all() { return backends; }             // ⑥ READERS: koi lock nahi, bas ek reference padhna
+  </script>
+  <p><b>Kyun?</b> Har request list padhti hai (hazaron/sec). Add/remove admin kabhi-kabhi karta hai. Readers ko lock se rokna bekaar hota. Is design mein reader ko hamesha <i>ek poori, consistent</i> list milti hai, beech ki adhoori nahi.</p>
+
+  <h3>3.5 Virtual threads (Java 21)</h3>
+  <table>
+    <tr><th></th><th>Platform thread (purana)</th><th>Virtual thread (Java 21)</th></tr>
+    <tr><td>Kaun sambhalta hai</td><td>Operating System</td><td>JVM</td></tr>
+    <tr><td>Kharcha</td><td>~1 MB stack, kuch hazaar hi chala sakte ho</td><td>Bahut halka, lakhon bana sakte ho</td></tr>
+    <tr><td>Network ka wait</td><td>Thread atka rehta hai (waste)</td><td>Wait pe "park" ho jata hai, asli thread dusra kaam karta hai</td></tr>
+    <tr><td>Code style</td><td>Simple blocking</td><td>Simple blocking (same!)</td></tr>
+  </table>
+  <div class="box info"><b>Is project mein kyun zaroori?</b>Gateway ka 99% time <i>wait</i> mein jaata hai (backend ke jawab ka). Virtual threads se hum simple <code>httpClient.send(...)</code> (blocking) likhte hain, phir bhi hazaron requests ek saath chal sakti hain. WebFlux mein ye sab reactive/async code mein likhna padta, jo samajhna aur debug karna mushkil hai.</div>
+  <ul>
+    <li>Sirf <code>spring.threads.virtual.enabled=true</code> chahiye. Tomcat har request ko virtual thread deta hai.</li>
+    <li><code>Executors.newVirtualThreadPerTaskExecutor()</code>: har task ke liye ek naya virtual thread. Load tester aur health checker ye use karte hain.</li>
+    <li>Catch: CPU-heavy kaam virtual threads se tez nahi hota. Ye sirf <i>I/O wait</i> wale kaam ke liye hain.</li>
+  </ul>
+
+  <h3>3.6 Chhote Java concepts jo code mein dikhenge</h3>
+  <table>
+    <tr><th>Concept</th><th>Matlab</th></tr>
+    <tr><td><code>Optional&lt;Backend&gt;</code></td><td>"Backend ho bhi sakta hai, nahi bhi." <code>null</code> ki jagah. Khaali = koi eligible backend nahi = 503.</td></tr>
+    <tr><td><code>try { ... } finally { ... }</code></td><td>Chahe kuch bhi ho (error, return) finally chalega. Yahan <code>activeConnections--</code> ke liye, taaki counter kabhi leak na ho.</td></tr>
+    <tr><td><code>InterruptedException</code></td><td>Kisi ne thread ko "ruk jao" bola. Isko nigalna nahi: <code>Thread.currentThread().interrupt()</code> se flag wapas lagao.</td></tr>
+    <tr><td><code>Duration</code></td><td>Time ki length (2 seconds, 50 ms). <code>long</code> millis se zyada safe.</td></tr>
+    <tr><td><code>Math.floorMod(a, n)</code></td><td>Hamesha 0..n-1 deta hai, chahe <code>a</code> negative ho. Round robin mein overflow ke liye.</td></tr>
+    <tr><td><code>System.nanoTime()</code></td><td>Sirf "kitna time beeta" naapne ke liye. Kabhi peeche nahi jaata (clock change se bachaata hai). <code>currentTimeMillis</code> asli date/time ke liye, jo peeche ja sakta hai.</td></tr>
+    <tr><td>Enum + <code>switch</code></td><td>Fixed options (<code>ROUND_ROBIN</code>, ...). Switch expression mein koi case bhoolo to compile error.</td></tr>
+  </table>
+</section>
+
+<section id="ch4" data-group="Connected Graph">
+  <h2><span class="num">4</span> Poora connected graph: kaun kisko kya deta hai</h2>
+  <div class="box info"><b>Ye chapter 2-3 baar padhna</b>Iske baad har module ka chapter "ye to us graph ka ek hissa hai" jaisa lagega.</div>
+
+  <h3>4.1 Startup pe: kaun kisko banata hai (wiring)</h3>
+  <p>App start hone par Spring <code>GatewayConfig</code> ke <code>@Bean</code> methods chalata hai. Neeche arrow ka matlab "isko banane ke liye ye chahiye":</p>
+  <script type="text/plain" class="mm" data-cap="Fig 4.1: Beans ka dependency graph (startup)">
+flowchart TB
+    YML[("application.yml<br/>+ env variables")] --> GP["GatewayProperties<br/>(config record)"]
+    NOTE["GP (settings) aur TimeSource (clock)<br/>lagbhag har bean ko diye jaate hain.<br/>Arrows nahi dikhaye, warna bhid ho jaati"]
+    GP --> HC["HttpClient"]
+    GP --> REG["BackendRegistry"]
+    REG --> LBM["LoadBalancerManager<br/>(4 strategies)"]
+    REG --> PHP["PassiveHealthPolicy"]
+    REG --> HCK["HealthChecker"]
+    HC --> HCK
+    GP --> RLM["RateLimitManager"]
+    GP --> MR["MetricsRegistry"]
+    GP --> RP["RetryPolicy"]
+    LBM --> PS["ProxyService"]
+    PHP --> PS
+    RP --> PS
+    HC --> PS
+    PS --> PC["ProxyController"]
+    RLM --> RF["RateLimitFilter"]
+    RLM --> RCT["RateLimitCleanupTask"]
+    MR --> MF["MetricsFilter"]
+    REG --> AC["AdminController"]
+    LBM --> AC
+    RLM --> AC
+    MR --> AC
+    GP --> AKF["AdminKeyFilter"]
+  </script>
+
+  <h3>4.2 Runtime pe: data ka flow (ek request ke time)</h3>
+  <script type="text/plain" class="mm" data-cap="Fig 4.2: Runtime data flow, har arrow pe data ka naam">
+flowchart LR
+    CL([Client]) -- "HTTP request" --> MF
+    MF["MetricsFilter"] -- "same request" --> RF
+    RF["RateLimitFilter"] -- "key string → RateLimitResult" --> RL["RateLimiter<br/>(TokenBucket / SlidingWindow)"]
+    RF -- "allowed: same request" --> PC
+    PC["ProxyController"] -- "ProxyRequest" --> PS
+    PS["ProxyService"] -- "RequestContext" --> LB["LoadBalancer"]
+    LB -- "eligible(ctx)" --> REG["BackendRegistry"]
+    REG -- "List of Backend" --> LB
+    LB -- "Optional Backend" --> PS
+    PS -- "tryAcquirePermission" --> CB["CircuitBreaker"]
+    PS -- "HttpRequest" --> BE["Backend server"]
+    BE -- "HttpResponse" --> PS
+    PS -- "recordSuccess / recordFailure" --> CB
+    PS -- "recordSuccess / recordFailure" --> PH["PassiveHealthPolicy"]
+    PS -- "ProxyResponse" --> PC
+    PC -- "ResponseEntity" --> MF
+    MF -- "status + latency" --> MR["MetricsRegistry"]
+    MF -- "response" --> CL
+  </script>
+
+  <h3>4.3 Background mein: jo request ke bina chalta hai</h3>
+  <script type="text/plain" class="mm" data-cap="Fig 4.3: Background threads aur admin">
+flowchart LR
+    T1["health-checker thread<br/>har 5 sec"] -- "GET /health" --> BE["Backend servers"]
+    BE -- "200 ya fail" --> T1
+    T1 -- "state = HEALTHY / UNHEALTHY<br/>clearEjection()" --> B["Backend objects<br/>(shared)"]
+    T2["rate-limit-cleanup thread<br/>har 60 sec"] -- "removeIdleKeys()" --> RL["RateLimiter maps"]
+    OP([Operator]) -- "X-Admin-Key + JSON" --> AC["AdminController"]
+    AC -- "add / remove" --> REG["BackendRegistry"]
+    AC -- "switchTo(algo)" --> LBM["LoadBalancerManager"]
+    AC -- "reconfigure(settings)" --> RLM["RateLimitManager"]
+    AC -- "snapshot()" --> MR["MetricsRegistry"]
+  </script>
+
+  <h3>4.4 "Data object" cheat sheet: jo cheezein ek module se dusre module jaati hain</h3>
+  <table>
+    <tr><th>Object (record/class)</th><th>Kisne banaya</th><th>Kisko diya</th><th>Andar kya hai</th></tr>
+    <tr><td><code>ProxyRequest</code></td><td><code>ProxyController</code></td><td><code>ProxyService</code></td><td>method, pathAndQuery (raw), headers, body bytes, clientIp, apiKey, requestId</td></tr>
+    <tr><td><code>RequestContext</code></td><td><code>ProxyService</code></td><td><code>LoadBalancer.choose()</code></td><td>clientIp, apiKey, method, path, <b>excludedBackendIds</b> (retry ke liye); method <code>clientKey()</code></td></tr>
+    <tr><td><code>Backend</code></td><td><code>BackendRegistry.add()</code></td><td>LB, ProxyService, HealthChecker, Admin</td><td>id, url, weight, activeConnections, state, ejectedUntil, <code>CircuitBreaker</code>, counters</td></tr>
+    <tr><td><code>ProxyResponse</code></td><td><code>ProxyService</code></td><td><code>ProxyController</code></td><td>status, headers, body, backendId, attempts</td></tr>
+    <tr><td><code>ProxyException</code></td><td><code>ProxyService/Controller</code></td><td><code>ProxyExceptionHandler</code></td><td>status (502/503/504/413/400) + message</td></tr>
+    <tr><td><code>RateLimitResult</code></td><td>RateLimiter</td><td><code>RateLimitFilter</code></td><td>allowed, limit, remaining, retryAfterSeconds</td></tr>
+    <tr><td><code>RateLimitSettings</code></td><td><code>GatewayConfig</code> / Admin</td><td><code>RateLimitManager</code></td><td>algorithm + numbers of both algorithms</td></tr>
+    <tr><td><code>CircuitBreakerSettings</code></td><td><code>GatewayConfig</code></td><td><code>BackendRegistry</code> → har Backend ka breaker</td><td>window, minCalls, failure%, openDuration, probes</td></tr>
+    <tr><td><code>MetricsSnapshot</code></td><td><code>MetricsRegistry.snapshot()</code></td><td><code>AdminController</code></td><td>total, req/s, statusCodes, 429 count, p50/p95/p99</td></tr>
+  </table>
+
+  <h3>4.5 Module-wise: Input / Output ek table mein</h3>
+  <table>
+    <tr><th>Module</th><th>Input kahan se</th><th>Output kisko</th><th>Shared state jo chhuta hai</th></tr>
+    <tr><td><b>config</b></td><td>YAML, env vars</td><td>Har module ko settings + beans</td><td>-</td></tr>
+    <tr><td><b>common</b></td><td>-</td><td>Har module ko <code>TimeSource</code></td><td>-</td></tr>
+    <tr><td><b>proxy</b></td><td>servlet request; LB ka Backend; breaker ki permission</td><td>Client ko response; breaker/health ko result</td><td><code>Backend.activeConnections</code>, counters</td></tr>
+    <tr><td><b>lb</b></td><td><code>RequestContext</code>, <code>registry.eligible()</code></td><td>proxy ko <code>Optional&lt;Backend&gt;</code></td><td>RR counter, WRR weights, hash ring</td></tr>
+    <tr><td><b>health</b></td><td>Pings ke results; proxy ke success/failure</td><td>LB ko <code>isAvailable()</code> ke through (indirect)</td><td>Backend list, Backend.state, ejection</td></tr>
+    <tr><td><b>resilience</b></td><td>proxy ke success/failure</td><td>Backend.isAvailable (peek), proxy ko permission</td><td>Circuit state + window</td></tr>
+    <tr><td><b>ratelimit</b></td><td>Client key (API key / IP)</td><td>Filter ko allow/reject</td><td>Per-key bucket/window map</td></tr>
+    <tr><td><b>metrics</b></td><td>MetricsFilter se (status, latency)</td><td>Admin ko snapshot</td><td>Counters, histogram, rate slots</td></tr>
+    <tr><td><b>admin</b></td><td>Operator ka JSON</td><td>registry, managers, metrics ko commands</td><td>(sab ko chhuta hai, par sirf unke public methods se)</td></tr>
+  </table>
+
+  <div class="box tip"><b>💡 Ek line mein poora graph</b>
+    <b>Config</b> sab banata hai → <b>Filters</b> request ko rokte/naapte hain → <b>Proxy</b> <b>LB</b> se backend maangta hai → LB <b>Registry</b> se "eligible" list leta hai → <code>Backend.isAvailable()</code> teen cheezein dekhta hai (<b>health state</b>, <b>ejection</b>, <b>circuit breaker</b>) → Proxy forward karta hai aur result <b>breaker + passive health + metrics</b> ko wapas deta hai → <b>Admin</b> bahar se registry/LB/limits/metrics ko chhuta hai.
+  </div>
+</section>
+
+<section id="ch5" data-group="Modules">
+  <h2><span class="num">5</span> Module: <code>config</code> + <code>common</code> (sab ka base)</h2>
+
+  <div class="io">
+    <div><h5>Kya karta hai</h5>YAML ko typed Java settings mein badalta hai, aur saare objects (beans) banake aapas mein jodta hai.</div>
+    <div><h5>Input</h5><span class="chip">application.yml</span><span class="chip">env variables</span></div>
+    <div><h5>Output</h5><span class="chip">GatewayProperties</span><span class="chip">9 beans</span><span class="chip">TimeSource</span></div>
+  </div>
+
+  <h3>5.1 Files</h3>
+  <table>
+    <tr><th>File</th><th>Kaam</th></tr>
+    <tr><td><code>config/GatewayProperties.java</code></td><td>Nested records: proxy, loadBalancing, rateLimit, health, resilience, admin, backends. Har field ka default hai.</td></tr>
+    <tr><td><code>config/GatewayConfig.java</code></td><td>Beans: timeSource, rateLimitManager, gatewayHttpClient, backendRegistry, passiveHealthPolicy, healthChecker, loadBalancerManager, metricsRegistry, retryPolicy.</td></tr>
+    <tr><td><code>common/TimeSource.java</code></td><td>Interface: <code>nanoTime()</code>, <code>currentTimeMillis()</code>.</td></tr>
+    <tr><td><code>common/SystemTimeSource.java</code></td><td>Asli clock (<code>System.nanoTime()</code>).</td></tr>
+    <tr><td><code>test: support/ManualTimeSource</code></td><td>Nakli clock jo test ke haath mein: <code>advanceSeconds(2)</code>.</td></tr>
+    <tr><td><code>gateway/src/main/resources/application.yml</code></td><td>Saari default settings (har line pe comment hai).</td></tr>
+    <tr><td><code>gateway/src/test/resources/application.properties</code></td><td>Tests mein active health ping band (<code>gateway.health.active.enabled=false</code>) taaki timing predictable rahe.</td></tr>
+  </table>
+
+  <h3>5.2 Code explanation</h3>
+  <h4>A) Beans banana: <code>backendRegistry</code> bean</h4>
+  <script type="text/plain" class="src" data-lang="java" data-cap="config/GatewayConfig.java">
+@Bean
+public BackendRegistry backendRegistry(GatewayProperties props, TimeSource timeSource) {
+    GatewayProperties.Resilience.CircuitBreaker cb = props.resilience().circuitBreaker();
+    CircuitBreakerSettings settings = new CircuitBreakerSettings(cb.windowSize(), cb.minimumCalls(),
+            cb.failureRatePercent(), cb.openDuration(), cb.halfOpenProbes());     // ① YAML wali values → domain settings
+    BackendRegistry registry = new BackendRegistry(timeSource, settings);
+    props.backends().forEach(b -> registry.add(b.url(), b.weight()));            // ② YAML ke backends registry mein daalo
+    return registry;                                                              // ③ ye ab ek bean hai, sab share karenge
+}
+  </script>
+  <p><b>Kyun domain classes (<code>CircuitBreakerSettings</code>) alag hain, <code>GatewayProperties</code> seedha kyun nahi pass kiya?</b> Taaki <code>resilience</code> package ko Spring ya YAML ka kuch pata hi na ho. Tests mein <code>new CircuitBreakerSettings(10,5,50,...)</code> aasani se ban jata hai. Is trick ko "domain ko framework se alag rakhna" kehte hain.</p>
+
+  <h4>B) <code>healthChecker</code> bean: start aur stop</h4>
+  <script type="text/plain" class="src" data-lang="java" data-cap="config/GatewayConfig.java">
+@Bean(destroyMethod = "stop")                       // ① app band hone par Spring checker.stop() bula dega
+public HealthChecker healthChecker(BackendRegistry registry, HttpClient httpClient, GatewayProperties props) {
+    GatewayProperties.Health.Active active = props.health().active();
+    HealthProbe probe = new HttpHealthProbe(httpClient, active.path(), active.timeout());
+    HealthChecker checker = new HealthChecker(registry, probe, active.unhealthyThreshold(), active.healthyThreshold());
+    if (active.enabled()) {
+        checker.start(active.interval().toMillis());  // ② background thread shuru
+    }
+    return checker;
+}
+  </script>
+
+  <h4>C) <code>TimeSource</code>: sabse chhota par sabse zaroori idea</h4>
+  <script type="text/plain" class="src" data-lang="java" data-cap="common/TimeSource.java">
+public interface TimeSource {
+    long nanoTime();
+    long currentTimeMillis();
+}
+  </script>
+  <script type="text/plain" class="src" data-lang="java" data-cap="test: circuit breaker ka test (ManualTimeSource ke saath)">
+time.advanceSeconds(10);                        // 10 second "guzar gaye", test ko 10 second ruka nahi
+assertThat(breaker.tryAcquirePermission()).isTrue();
+  </script>
+  <div class="box tip"><b>💡 Fayda</b>Rate limiter, circuit breaker, ejection, metrics: sab time pe depend karte hain. Agar <code>System.nanoTime()</code> seedha use karte to tests mein <code>Thread.sleep(10000)</code> lagana padta (slow + kabhi-kabhi fail). Interface ke wajah se 173 tests sirf kuch second mein chalte hain.</div>
+
+  <h3>5.3 Interview mein poochhe jaane wale sawal</h3>
+  <details><summary>@ConfigurationProperties mein record kyun?</summary>Immutable hai, constructor se bind hota hai, fail-fast (galat value pe app start hi nahi hoti), aur thread-safe.</details>
+  <details><summary>Environment variable se YAML ki value kaise badalti hai?</summary>Spring "relaxed binding" karta hai: <code>GATEWAY_ADMIN_APIKEY</code> → <code>gateway.admin.api-key</code>. EC2 pe secrets isi tarah dete hain, jar ya git mein nahi.</details>
+  <details><summary>Constructor injection field injection (@Autowired) se behtar kyun?</summary>Dependencies final aur explicit, test mein <code>new</code> se bana sakte ho, missing dependency pe turant fail.</details>
+  <details><summary>Time ko inject kyun kiya?</summary>Deterministic tests, aur sleep ke bina fast tests.</details>
+</section>
+
+<section id="ch6" data-group="Modules">
+  <h2><span class="num">6</span> Module: <code>proxy</code> (gateway ka asli kaam)</h2>
+
+  <div class="io">
+    <div><h5>Kya karta hai</h5>/api/** ki request leke ek backend ko forward karta hai, jawab wapas deta hai, fail hone pe retry karta hai.</div>
+    <div><h5>Input</h5><span class="chip">Servlet request</span><span class="chip">LB se Backend</span><span class="chip">Breaker ki permission</span></div>
+    <div><h5>Output</h5><span class="chip">Client ko response</span><span class="chip">breaker/health ko result</span><span class="chip">502/503/504</span></div>
+  </div>
+
+  <script type="text/plain" class="mm" data-cap="Fig 6.1: proxy package ke andar">
+flowchart LR
+    SR["HttpServletRequest"] --> PC["ProxyController<br/>servlet ↔ records"]
+    PC -- "ProxyRequest" --> PS["ProxyService<br/>retry loop"]
+    PS -- "headers filter" --> PH["ProxyHeaders"]
+    PS -- "ProxyResponse" --> PC
+    PS -. "throws" .-> PE["ProxyException"]
+    PE --> PEH["ProxyExceptionHandler<br/>JSON error"]
+    PC -- "ResponseEntity + X-Request-Id,<br/>X-Backend-Id, X-Gateway-Attempts" --> OUT([Client])
+  </script>
+
+  <h3>6.1 Files</h3>
+  <table>
+    <tr><th>File</th><th>Kaam</th></tr>
+    <tr><td><code>ProxyController</code></td><td>Servlet ki cheezein (headers, body, URL) padh ke <code>ProxyRequest</code> banata hai. Body size limit (413). Request-Id. Response headers set karta hai.</td></tr>
+    <tr><td><code>ProxyService</code></td><td><b>Sabse important file.</b> Backend chuno → permission → bhejo → result report → retry.</td></tr>
+    <tr><td><code>ProxyHeaders</code></td><td>Kaun se headers forward hon, kaun se nahi (hop-by-hop).</td></tr>
+    <tr><td><code>ProxyRequest / ProxyResponse</code></td><td>Records: servlet se alag simple data.</td></tr>
+    <tr><td><code>ProxyException / ProxyExceptionHandler</code></td><td>Error status ke saath exception aur uska JSON.</td></tr>
+  </table>
+
+  <h3>6.2 ProxyController: kya aur kyun</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="proxy/ProxyController.java">
+@RestController
+public class ProxyController {
+
+    @RequestMapping("/api/**")                       // ① koi method nahi diya: GET/POST/PUT/DELETE/PATCH sab
+    public ResponseEntity<byte[]> proxy(HttpServletRequest servletRequest) throws IOException {
+        String requestId = resolveRequestId(servletRequest.getHeader("X-Request-Id"));
+        servletRequest.setAttribute(REQUEST_ID_ATTRIBUTE, requestId);   // ② error handler ko bhi chahiye
+
+        ProxyRequest request = new ProxyRequest(
+                servletRequest.getMethod(),
+                rawPathAndQuery(servletRequest),     // ③ decode NAHI kiya hua URI
+                readHeaders(servletRequest),
+                readBody(servletRequest),            // ④ max 1MB
+                servletRequest.getRemoteAddr(),      // ⑤ asli TCP peer IP (header nahi, jhooth nahi bol sakta)
+                servletRequest.getHeader("X-API-Key"),
+                requestId);
+
+        ProxyResponse response = proxyService.forward(request);          // ⑥ saara kaam yahan
+
+        HttpHeaders headers = new HttpHeaders();
+        response.headers().forEach(headers::addAll);
+        headers.set("X-Request-Id", requestId);
+        headers.set("X-Backend-Id", response.backendId());
+        headers.set("X-Gateway-Attempts", String.valueOf(response.attempts()));
+        return ResponseEntity.status(response.status()).headers(headers).body(response.body());
+    }
+}
+  </script>
+  <ol>
+    <li><b>Controller patla kyun?</b> Ismein koi business logic nahi. Sirf servlet ↔ apne records ka translation. Isse <code>ProxyService</code> bina servlet ke test ho sakti hai.</li>
+    <li><b>Raw URI (<code>getRequestURI()</code>):</b> client ne <code>a%20b</code> bheja to backend ko bhi <code>a%20b</code> hi jaye. Decode karke bhejte to <code>%2F</code> jaise cases toot jaate.</li>
+    <li><b>IP kahan se:</b> <code>getRemoteAddr()</code>. <code>X-Forwarded-For</code> client khud likh sakta hai (spoof), isliye rate limit ke liye us pe bharosa nahi.</li>
+  </ol>
+  <div class="box hard"><b>🔥 Body size limit trick: <code>readNBytes(max + 1)</code></b>
+    <pre><code>byte[] body = request.getInputStream().readNBytes((int) maxBodyBytes + 1);
+if (body.length &gt; maxBodyBytes) throw new ProxyException(413, ...);</code></pre>
+    <b>Ek byte zyada kyun padha?</b> Agar limit 1MB hai aur body bilkul 1MB hai to theek hai. 1MB+1 byte aaya to pata chal gaya ki limit cross hui, aur poori 100MB body memory mein padhni nahi padi.
+  </div>
+
+  <h3>6.3 ProxyService.forward(): poora code, step-by-step</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="proxy/ProxyService.java">
+public ProxyResponse forward(ProxyRequest request) {
+    Set<String> tried = new HashSet<>();   // ① backends jo is request ne use kar liye
+    Set<String> denied = new HashSet<>();  //    backends jinke breaker ne mana kar diya
+    Outcome last = null;
+    int attempts = 0;
+
+    while (true) {
+        Backend backend = selectBackend(request, tried, denied);          // ② LB se backend maango
+        if (backend == null) break;                                       //    koi nahi bacha
+
+        HttpRequest backendRequest = buildBackendRequest(backend, request); // ③ pehle request BANAO (galat hui to 400)
+
+        if (!backend.circuitBreaker().tryAcquirePermission()) {           // ④ breaker se permission
+            denied.add(backend.id());
+            continue;                                                     //    ye "attempt" nahi gina
+        }
+
+        attempts++;
+        tried.add(backend.id());
+        last = attempt(backend, backendRequest);                          // ⑤ asli call
+
+        if (!last.failed()) return withAttempts(last.response(), attempts);   // ⑥ success: return
+
+        if (!retryPolicy.canRetry(request.method(), attempts)              // ⑦ retry allowed?
+                || !pause(retryPolicy.backoff(attempts))) {                //    wait (random backoff)
+            break;
+        }
+    }
+
+    if (last == null) throw new ProxyException(503, "No healthy backend available");  // ⑧ kuch try hi nahi hua
+    if (last.error() != null) throw last.error();                                       //    502 / 504
+    return withAttempts(last.response(), attempts);                                     //    backend ka 5xx as-is
+}
+  </script>
+  <ol class="steps">
+    <li><b><code>tried</code> aur <code>denied</code></b> do alag sets hain. <code>tried</code> = jahan request gayi (retry mein dobara wahin nahi bhejna). <code>denied</code> = jahan breaker ne rok diya (request gayi hi nahi, isliye attempts mein nahi ginti).</li>
+    <li><b>selectBackend</b>: pehle <i>naya</i> backend dhundta hai (tried/denied ko exclude karke). Agar koi aur nahi hai to purane backend pe wapas jaata hai (jo breaker ne allow kiya ho).</li>
+    <li><b>Request pehle build, permission baad mein.</b> Agar bad header ki wajah se build fail hui to breaker ki "probe slot" ruki na reh jaye. (Bug-proofing.)</li>
+    <li><b>Permission ke baad result zaroor report</b> karna padega (success ya failure), warna HALF_OPEN mein probe slot khoya reh jaata. <code>attempt()</code> ye har raaste (success, IOException, timeout, interrupt) pe karta hai.</li>
+    <li><b>Retry ka faisla</b>: sirf agar method idempotent (GET/HEAD/PUT/DELETE) ho aur attempts &lt; max (3).</li>
+    <li><b>End mein kya return?</b> Kuch try nahi hua → 503. Aakhri attempt IO error/timeout → 502/504. Aakhri attempt ne backend ka 5xx diya → wahi 5xx client ko.</li>
+  </ol>
+
+  <h3>6.4 attempt(): ek backend pe ek try</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="proxy/ProxyService.java">
+private Outcome attempt(Backend backend, HttpRequest backendRequest) {
+    backend.activeConnections().incrementAndGet();      // ① "ek aur request chal rahi hai" (least-connections ko chahiye)
+    backend.recordRequest();
+    try {
+        HttpResponse<byte[]> response = httpClient.send(backendRequest, BodyHandlers.ofByteArray());
+        report(backend, response.statusCode() >= 500);  // ② 5xx = backend ki galti. 4xx = client ki, failure nahi
+        return new Outcome(new ProxyResponse(response.statusCode(),
+                ProxyHeaders.responseHeadersToForward(response.headers().map()),
+                response.body(), backend.id(), 1), null);
+    } catch (HttpTimeoutException e) {                  // ③ connect ya request timeout → 504
+        report(backend, true);
+        return new Outcome(null, new ProxyException(504, "Backend " + backend.id() + " timed out", e));
+    } catch (IOException e) {                           // ④ connection refused/reset → 502
+        report(backend, true);
+        return new Outcome(null, new ProxyException(502, "Could not reach backend " + backend.id(), e));
+    } catch (InterruptedException e) {                  // ⑤ thread ko cancel kiya gaya
+        Thread.currentThread().interrupt();
+        backend.circuitBreaker().recordFailure();       //    permission ka jawab dena zaroori
+        return new Outcome(null, new ProxyException(502, "Request interrupted ...", e));
+    } finally {
+        backend.activeConnections().decrementAndGet();  // ⑥ HAMESHA: counter leak nahi hona chahiye
+    }
+}
+  </script>
+  <div class="box hard"><b>🔥 Kyun <code>finally</code> mein decrement?</b>Agar sirf success wale raaste pe decrement karte, to exception pe counter hamesha upar rehta. Least-connections sochta "ye backend bahut busy hai" jabki wo khaali hota. <code>finally</code> har exit pe chalta hai. Ek integration test (<code>LeastConnectionsIntegrationTest</code>) prove karta hai ki counter wapas 0 aata hai.</div>
+
+  <div class="box info"><b>Status code ka nakshaa</b>
+    <table>
+      <tr><th>Kab</th><th>Status</th></tr>
+      <tr><td>Koi eligible backend nahi</td><td>503</td></tr>
+      <tr><td>Backend ne time se jawab nahi diya</td><td>504</td></tr>
+      <tr><td>Connection refused / reset</td><td>502</td></tr>
+      <tr><td>Body &gt; 1MB</td><td>413</td></tr>
+      <tr><td>Request forward karne layak nahi (gande header)</td><td>400</td></tr>
+      <tr><td>Backend ne khud 404/500 diya</td><td>wahi status as-is</td></tr>
+    </table>
+  </div>
+
+  <h3>6.5 ProxyHeaders: kaun se headers nahi bhejne</h3>
+  <ul>
+    <li><b>Hop-by-hop headers</b> (<code>Connection, Keep-Alive, Transfer-Encoding, Upgrade, TE, Trailer, Proxy-*</code>): sirf ek TCP connection ke liye hote hain. Proxy ke apne connections hain, to inko aage bhejna galat hai.</li>
+    <li><code>Connection: close, X-Private</code> likha ho to <code>X-Private</code> bhi hop-by-hop maana jata hai.</li>
+    <li><code>Host, Content-Length, Expect</code>: JDK ka <code>HttpClient</code> inhe khud set karta hai, hum set karein to exception. Isliye hata dete hain.</li>
+  </ul>
+
+  <h3>6.6 Do headers jo gateway khud jodta hai</h3>
+  <ul>
+    <li><code>X-Forwarded-For</code>: backend ko pata chale asli client kaun tha (existing chain mein client ka IP jodta hai).</li>
+    <li><code>X-Request-Id</code>: har request ki ek ID, logs mein trace karne ke liye. Client ne di aur <code>[A-Za-z0-9._-]{1,64}</code> se match hui to wahi, warna naya UUID (log injection se bachne ke liye).</li>
+  </ul>
+
+  <h3>6.7 Interview sawal</h3>
+  <details><summary>Retry kab nahi karte? Kyun?</summary>POST/PATCH pe nahi, kyunki dobara bhejne se do order ban sakte hain (idempotent nahi). Sirf GET/HEAD/PUT/DELETE.</details>
+  <details><summary>Retry ek hi backend pe kyun nahi?</summary>Ho sakta hai problem usi server mein ho. <code>RequestContext.excludedBackendIds</code> se pichhle backends exclude karke LB se dobara maangte hain.</details>
+  <details><summary>502, 503, 504 mein fark?</summary>502: backend ne galat/koi jawab nahi diya (connection refused). 503: gateway ke paas koi backend hi nahi. 504: backend ne time se jawab nahi diya.</details>
+  <details><summary>Body ko poora memory mein kyun padhte ho?</summary>Simple aur retry possible (body dobara bhej sakte hain). Cost memory ka hai, isliye 1MB limit. Streaming agle improvement mein.</details>
+  <details><summary>Redirect (3xx) follow kyun nahi karte?</summary>Gateway ko 3xx client ko as-is dena chahiye. <code>followRedirects(NEVER)</code>.</details>
+</section>
+
+<section id="ch7" data-group="Modules">
+  <h2><span class="num">7</span> Module: <code>lb</code> (kaun sa backend chunna jaye)</h2>
+
+  <div class="io">
+    <div><h5>Kya karta hai</h5>Ek request ke liye ek backend chunta hai. 4 alag algorithms, runtime pe badal sakte hain.</div>
+    <div><h5>Input</h5><span class="chip">RequestContext</span><span class="chip">registry.eligible(ctx)</span></div>
+    <div><h5>Output</h5><span class="chip">Optional&lt;Backend&gt;</span> (khaali = 503)</div>
+  </div>
+
+  <h3>7.1 Strategy pattern (design pattern jo interview mein poochha jaata hai)</h3>
+  <script type="text/plain" class="mm" data-cap="Fig 7.1: Strategy pattern">
+classDiagram
+    class LoadBalancer {
+        <<interface>>
+        +choose(RequestContext) Optional~Backend~
+    }
+    class RoundRobinLoadBalancer
+    class WeightedRoundRobinLoadBalancer
+    class LeastConnectionsLoadBalancer
+    class ConsistentHashLoadBalancer
+    class LoadBalancerManager {
+        -volatile active
+        +current() LoadBalancer
+        +switchTo(algorithm)
+    }
+    class ProxyService
+    LoadBalancer <|.. RoundRobinLoadBalancer
+    LoadBalancer <|.. WeightedRoundRobinLoadBalancer
+    LoadBalancer <|.. LeastConnectionsLoadBalancer
+    LoadBalancer <|.. ConsistentHashLoadBalancer
+    LoadBalancerManager o-- LoadBalancer : 4 strategies
+    ProxyService --> LoadBalancerManager : current().choose(ctx)
+  </script>
+  <div class="box tip"><b>💡 Strategy pattern = "ek kaam, kai tarike, ek interface"</b>Jaise Google Maps mein "car / bike / walk" route. Kaam ek (route nikalo), tarike alag. <code>ProxyService</code> ko nahi pata kaun sa algorithm chal raha hai; wo sirf <code>choose()</code> bulata hai. Isliye naya algorithm jodna ho to sirf ek nayi class likho, proxy ko chhedna nahi padta.</div>
+
+  <h3>7.2 Files</h3>
+  <table>
+    <tr><th>File</th><th>Kaam</th></tr>
+    <tr><td><code>LoadBalancer</code></td><td>Interface: <code>Optional&lt;Backend&gt; choose(RequestContext)</code></td></tr>
+    <tr><td><code>RequestContext</code></td><td>Request ki immutable info + <code>excludedBackendIds</code>. <code>clientKey()</code> = API key, warna IP.</td></tr>
+    <tr><td><code>RoundRobinLoadBalancer</code></td><td>Baari-baari.</td></tr>
+    <tr><td><code>WeightedRoundRobinLoadBalancer</code></td><td>Weight ke hisaab se, smooth (nginx wala).</td></tr>
+    <tr><td><code>LeastConnectionsLoadBalancer</code></td><td>Sabse kam busy backend.</td></tr>
+    <tr><td><code>ConsistentHashLoadBalancer</code></td><td>Same client → same backend (hash ring).</td></tr>
+    <tr><td><code>LoadBalancerManager</code></td><td>Saari strategies + abhi active kaun (volatile).</td></tr>
+    <tr><td><code>LoadBalancingAlgorithm</code></td><td>Enum: ROUND_ROBIN, WEIGHTED_ROUND_ROBIN, LEAST_CONNECTIONS, CONSISTENT_HASH.</td></tr>
+  </table>
+
+  <h3>7.3 Round Robin</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="lb/RoundRobinLoadBalancer.java">
+public Optional<Backend> choose(RequestContext ctx) {
+    List<Backend> candidates = registry.eligible(ctx);        // ① sirf healthy, non-excluded backends
+    if (candidates.isEmpty()) return Optional.empty();
+    int index = Math.floorMod(counter.getAndIncrement(), candidates.size());   // ② ✨ yehi line important
+    return Optional.of(candidates.get(index));
+}
+  </script>
+  <ul>
+    <li><code>counter.getAndIncrement()</code>: AtomicInteger. Har thread ko alag number milta hai, bina lock ke.</li>
+    <li><b><code>Math.floorMod</code> kyun, <code>%</code> kyun nahi?</b> ~2.1 billion requests ke baad int overflow hoke <i>negative</i> ho jata hai. <code>-5 % 3 = -2</code> (negative index → crash). <code>floorMod(-5, 3) = 1</code> (hamesha 0..2).</li>
+    <li>Test: counter ko <code>Integer.MAX_VALUE - 1</code> se shuru karke prove kiya ki overflow pe bhi chalta hai.</li>
+  </ul>
+
+  <h3>7.4 Smooth Weighted Round Robin</h3>
+  <p>Maan lo A ka weight 5, B ka 1, C ka 1 (A 5x powerful hai). Simple tareeka "A,A,A,A,A,B,C" hoga: A ko lagataar 5 requests (burst). Smooth version unhe failaa deta hai: <b>A A B A C A A</b>.</p>
+  <div class="box hard"><b>🔥 Algorithm (3 steps har pick pe)</b>
+    <ol>
+      <li>Har backend ka <code>current</code> += uska <code>weight</code></li>
+      <li>Jiska <code>current</code> sabse bada, wo chuna gaya</li>
+      <li>Chune hue ka <code>current</code> -= <code>totalWeight</code> (yahan 7)</li>
+    </ol>
+  </div>
+  <table>
+    <tr><th>Pick</th><th>Step 1 ke baad (A,B,C)</th><th>Chuna</th><th>Step 3 ke baad</th></tr>
+    <tr><td>1</td><td>5, 1, 1</td><td><b>A</b></td><td>-2, 1, 1</td></tr>
+    <tr><td>2</td><td>3, 2, 2</td><td><b>A</b></td><td>-4, 2, 2</td></tr>
+    <tr><td>3</td><td>1, 3, 3</td><td><b>B</b> (pehle wala tie)</td><td>1, -4, 3</td></tr>
+    <tr><td>4</td><td>6, -3, 4</td><td><b>A</b></td><td>-1, -3, 4</td></tr>
+    <tr><td>5</td><td>4, -2, 5</td><td><b>C</b></td><td>4, -2, -2</td></tr>
+    <tr><td>6</td><td>9, -1, -1</td><td><b>A</b></td><td>2, -1, -1</td></tr>
+    <tr><td>7</td><td>7, 0, 0</td><td><b>A</b></td><td>0, 0, 0 (cycle poora)</td></tr>
+  </table>
+  <p>Result: A A B A C A A. 7 picks mein A ke 5, B ka 1, C ka 1. Ye exact sequence ek test (<code>producesTheSmoothNginxSequenceForWeights5_1_1</code>) mein check hota hai.</p>
+  <script type="text/plain" class="src" data-lang="java" data-cap="lb/WeightedRoundRobinLoadBalancer.java (core)">
+synchronized (lock) {                                       // ① yahan lock JAAYAZ hai (neeche reason)
+    currentWeights.keySet().removeIf(id -> /* ab eligible nahi */);   // ② purane/hataye backends ka stale weight bhulo
+    int totalWeight = 0;
+    Backend best = null;
+    int bestWeight = Integer.MIN_VALUE;
+    for (Backend backend : candidates) {
+        int updated = currentWeights.getOrDefault(backend.id(), 0) + backend.weight();   // step 1
+        currentWeights.put(backend.id(), updated);
+        totalWeight += backend.weight();
+        if (updated > bestWeight) { bestWeight = updated; best = backend; }              // step 2
+    }
+    currentWeights.put(best.id(), bestWeight - totalWeight);                              // step 3
+    return Optional.of(best);
+}
+  </script>
+  <div class="box warn"><b>⚠ Yahan <code>synchronized</code> kyun? (interview ka favourite)</b>Ek pick mein <i>sab</i> backends ka <code>current</code> ek saath badalna hai. Alag-alag AtomicInteger se ye "ek saath" nahi ho sakta. Lock ka block bahut chhota hai (3 backends pe loop), koi I/O nahi, to contention naganya hai. Code mein is decision ka comment bhi hai.</div>
+
+  <h3>7.5 Least Connections</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="lb/LeastConnectionsLoadBalancer.java (core)">
+int min = Integer.MAX_VALUE;
+List<Backend> leastBusy = new ArrayList<>();
+for (Backend backend : candidates) {
+    int active = backend.activeConnections().get();      // ① ProxyService ne +1 / -1 kiya hua counter
+    if (active < min)       { min = active; leastBusy.clear(); leastBusy.add(backend); }
+    else if (active == min) { leastBusy.add(backend); }  // ② tie wale sab jama karo
+}
+int index = Math.floorMod(tieBreaker.getAndIncrement(), leastBusy.size());   // ③ tie mein baari-baari
+return Optional.of(leastBusy.get(index));
+  </script>
+  <ul>
+    <li><b>Kab acha:</b> requests ka time bahut alag-alag ho (kuch 10ms, kuch 5s). Round robin slow wale pe bhi bhejta rehta; least-connections wo avoid karta hai.</li>
+    <li><b>Race condition (honest answer):</b> counters padhte waqt dusre threads badal rahe hote hain, to answer thoda stale ho sakta hai aur 2 requests same backend chun sakti hain. Agli pick sudhar deti hai; lock lagane se har request line mein lagti, jo zyada bura hota.</li>
+    <li><b>Tie-breaker kyun:</b> sab idle ho to "pehla minimum" hamesha backend #1 hota. Rotation se barabar baantte hain.</li>
+  </ul>
+
+  <h3>7.6 Consistent Hashing</h3>
+  <div class="box tip"><b>💡 Kyun chahiye?</b>Maan lo har user ka data kisi ek backend ke cache mein hai. Agar user "alice" hamesha usi backend pe jaye to cache hit milta hai. Simple tareeka <code>hash(key) % N</code> hai, par backend add/remove ho to <b>lagbhag sab keys ka backend badal jata hai</b> (N badla). Consistent hashing mein sirf <b>~1/N keys</b> hilti hain.</div>
+  <script type="text/plain" class="mm" data-cap="Fig 7.2: Hash ring (bhagat ki tarah ghoomta hua circle)">
+flowchart LR
+    subgraph Ring["Ring (sorted by TreeMap)  →  clockwise"]
+        direction LR
+        a1(("A#0")) --> b1(("B#0")) --> c1(("C#0")) --> a2(("A#1")) --> c2(("C#1")) --> b2(("B#1")) --> a3(("A#2")) --> a1
+    end
+    K(["key 'alice' ka hash yahan gira"]) -.->|"pehla point clockwise"| c2
+    c2 -->|"agar C unhealthy: aage badho"| b2
+  </script>
+  <ol class="steps">
+    <li>Har backend ko ring pe <b>100 jagah</b> (virtual nodes) rakho: <code>hash("url#0")</code>, <code>hash("url#1")</code>...</li>
+    <li>Ring ek <code>TreeMap&lt;Long, Backend&gt;</code> hai (sorted).</li>
+    <li>Request aayi: <code>hash(clientKey)</code> nikalo, ring pe us point se <b>clockwise pehla</b> backend chuno (<code>tailMap</code>); ring ke end pe pahunch gaye to shuru se (<code>headMap</code>).</li>
+    <li>Agar wo unhealthy hai to aage badhte raho. Sirf uski keys hilti hain, wapas aane pe wapas aa jaati hain.</li>
+  </ol>
+  <script type="text/plain" class="src" data-lang="java" data-cap="lb/ConsistentHashLoadBalancer.java (choose + ring rebuild)">
+public Optional<Backend> choose(RequestContext ctx) {
+    Ring current = currentRing();
+    if (current.points().isEmpty()) return Optional.empty();
+
+    long position = hash(ctx.clientKey());                                       // ① key ka point
+    Optional<Backend> found = firstEligible(current.points().tailMap(position, true), ctx);   // ② clockwise
+    if (found.isPresent()) return found;
+    return firstEligible(current.points().headMap(position, false), ctx);        // ③ wrap-around
+}
+
+private Ring currentRing() {
+    List<Backend> backends = registry.all();
+    Ring existing = ring;
+    if (existing != null && existing.source() == backends) return existing;     // ④ list badli nahi → purani ring
+    Ring rebuilt = build(backends);                                              //    badli → nayi ring banao
+    ring = rebuilt;                                                              //    volatile field
+    return rebuilt;
+}
+  </script>
+  <div class="box hard"><b>🔥 Samajhne wali 3 baatein</b>
+    <ol>
+      <li><b>Ring kab rebuild hoti hai?</b> <code>registry.all()</code> har add/remove pe <i>naya</i> list object deta hai. <code>existing.source() == backends</code> (reference compare, sasta) se pata chalta hai ki kuch badla ya nahi. Health state badalne pe ring nahi banti: ring mein saare registered backends hain, <i>chalte waqt</i> unhealthy ko skip karte hain.</li>
+      <li><b>Hash function:</b> <code>String.hashCode()</code> 32-bit hai aur milti-julti strings (<code>url#1</code>, <code>url#2</code>) ke paas-paas values deta hai, jisse ek backend ke points ek jagah ikattha ho jaate. Isliye 64-bit FNV-1a + murmur-style mixing (khud likha, koi library nahi).</li>
+      <li><b>Points ka naam URL se, id se nahi</b>: backend hata ke wapas lagao (naya id) to bhi same positions, to keys nahi hilti.</li>
+    </ol>
+  </div>
+  <p><b>Test jo prove karta hai:</b> 10,000 keys, 3→4 backends: sirf <b>~24%</b> keys hilti hain (ideal 25%), aur har hili hui key <i>sirf naye</i> backend pe gayi, purane backends ke beech nahi. Modulo hota to ~75% hilti.</p>
+
+  <h3>7.7 LoadBalancerManager (runtime switch)</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="lb/LoadBalancerManager.java">
+private volatile LoadBalancingAlgorithm active;            // ① admin likhta hai, requests padhti hain
+
+public LoadBalancer current() { return strategies.get(active); }
+
+public void switchTo(LoadBalancingAlgorithm algorithm) {
+    if (!strategies.containsKey(algorithm)) throw new IllegalArgumentException(...);
+    this.active = algorithm;                                // ② ek hi write = sabke liye switch, koi lock nahi
+}
+  </script>
+  <p>Jo requests pehle se <code>choose()</code> ke andar hain wo purani strategy se khatam hongi, nayi requests nayi se. Koi gadbad nahi.</p>
+
+  <h3>7.8 Sabko ek nazar mein</h3>
+  <table>
+    <tr><th>Algorithm</th><th>Kab use</th><th>Kamzori</th><th>Thread-safety ka tarika</th></tr>
+    <tr><td>Round robin</td><td>Sab backend barabar, requests similar</td><td>Load/capacity nahi dekhta</td><td>AtomicInteger</td></tr>
+    <tr><td>Weighted RR</td><td>Backends ki capacity alag</td><td>Current load nahi dekhta</td><td>Chhota synchronized</td></tr>
+    <tr><td>Least connections</td><td>Request ka time bahut vary kare</td><td>Thoda stale read</td><td>AtomicInteger counters, lock nahi</td></tr>
+    <tr><td>Consistent hash</td><td>Same client → same backend (cache)</td><td>Hot key ek hi backend pe</td><td>Immutable ring + volatile</td></tr>
+  </table>
+
+  <h3>7.9 Interview sawal</h3>
+  <details><summary>hash % N kyun nahi?</summary>N badalte hi lagbhag saari keys ka backend badal jata hai. Ring mein sirf ~1/(N+1) hilti hain.</details>
+  <details><summary>Virtual nodes kyun?</summary>1 point per backend pe ring bahut asamaan kat'ti hai. 100 points se har backend ka hissa lagbhag barabar, aur backend hatne pe uska load sabme baant jata hai, ek padosi pe nahi girta.</details>
+  <details><summary>Weighted RR mein lock kyun, baaki mein nahi?</summary>Ek pick mein sab backends ke weights ek saath update hone hain; atomics se ye ek step nahi banta. Block chhota aur I/O-free hai.</details>
+  <details><summary>Runtime pe algorithm badalne mein race?</summary>Nahi. Ek volatile write hai; chalti requests purani strategy se poori hoti hain.</details>
+</section>
+
+<section id="ch8" data-group="Modules">
+  <h2><span class="num">8</span> Module: <code>health</code> (Backend, Registry, health checks)</h2>
+
+  <div class="io">
+    <div><h5>Kya karta hai</h5>Backends ki list rakhta hai, aur pata lagata hai kaun kaam kar raha hai (do tarike se).</div>
+    <div><h5>Input</h5><span class="chip">admin: add/remove</span><span class="chip">pings ke results</span><span class="chip">proxy ke success/failure</span></div>
+    <div><h5>Output</h5><span class="chip">eligible(ctx) list</span><span class="chip">Backend.isAvailable()</span></div>
+  </div>
+
+  <h3>8.1 Files</h3>
+  <table>
+    <tr><th>File</th><th>Kaam</th></tr>
+    <tr><td><code>Backend</code></td><td>Ek upstream server ka object: id, url, weight, counters, state, ejection, circuit breaker.</td></tr>
+    <tr><td><code>BackendRegistry</code></td><td>Saare backends ki thread-safe list. add/remove/all/eligible.</td></tr>
+    <tr><td><code>HealthState</code></td><td>Enum: HEALTHY, UNHEALTHY.</td></tr>
+    <tr><td><code>HealthChecker</code></td><td><b>Active</b> check: scheduled pings, K/M rule.</td></tr>
+    <tr><td><code>HealthProbe</code> / <code>HttpHealthProbe</code></td><td>"Is backend zinda hai?" ka interface + asli HTTP ping (GET /health).</td></tr>
+    <tr><td><code>PassiveHealthPolicy</code></td><td><b>Passive</b> check: asli requests fail hone par eject.</td></tr>
+  </table>
+
+  <h3>8.2 Backend: ek object, teen wajah se "out of rotation"</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="health/Backend.java (important hissa)">
+public final class Backend {
+    private final String id; private final URI url; private final int weight;       // immutable identity
+    private final CircuitBreaker circuitBreaker;
+
+    private final AtomicInteger activeConnections = new AtomicInteger();   // chal rahi requests
+    private final AtomicInteger consecutiveFailures = new AtomicInteger(); // lagataar fails (passive)
+    private final LongAdder totalRequests = new LongAdder();               // metrics
+    private final LongAdder totalFailures = new LongAdder();
+
+    private volatile HealthState state = HealthState.HEALTHY;              // health thread likhta hai
+    private volatile long ejectedUntilNanos = NOT_EJECTED;                 // request thread likhta hai
+
+    public boolean isEjected() {
+        long until = ejectedUntilNanos;
+        return until != NOT_EJECTED && time.nanoTime() - until < 0;        // ① "now - until < 0" (neeche samjhaya)
+    }
+
+    public boolean isAvailable() {                                         // ② LB sirf is ko dekhta hai
+        return state == HealthState.HEALTHY && !isEjected() && circuitBreaker.allowsTraffic();
+    }
+}
+  </script>
+  <script type="text/plain" class="mm" data-cap="Fig 8.1: isAvailable() = teen checks ka AND">
+flowchart LR
+    Q{"backend.isAvailable()?"} --> A{"state == HEALTHY?<br/>(active ping)"}
+    A -- haan --> B{"ejected nahi?<br/>(passive, deadline)"}
+    B -- haan --> C{"circuit breaker<br/>allowsTraffic()?"}
+    C -- haan --> OK(["ELIGIBLE: LB use kar sakta hai"])
+    A -- nahi --> NO(["out"])
+    B -- nahi --> NO
+    C -- nahi --> NO
+  </script>
+  <div class="box hard"><b>🔥 <code>now - until &lt; 0</code>, <code>now &lt; until</code> kyun nahi?</b>
+    <code>System.nanoTime()</code> ka origin arbitrary hai aur wo wrap-around (overflow) ho sakta hai. Do nanoTime values ko seedha compare karna galat ho sakta hai, par unka <i>difference</i> hamesha sahi hota hai (JDK docs ki recommendation). Isliye subtract karke sign dekhte hain. Ye chhoti si baat interview mein bahut impress karti hai.
+  </div>
+  <div class="box info"><b>Teeno fields ka writer kaun?</b>
+    <table><tr><th>Field</th><th>Likhta kaun</th><th>Padhta kaun</th><th>Safe kaise</th></tr>
+    <tr><td><code>state</code></td><td>health-checker thread (ek)</td><td>har request</td><td>volatile</td></tr>
+    <tr><td><code>ejectedUntilNanos</code></td><td>koi bhi request thread</td><td>har request</td><td>volatile (eject idempotent hai)</td></tr>
+    <tr><td><code>activeConnections</code></td><td>har request (+1/-1)</td><td>LB, admin</td><td>AtomicInteger</td></tr></table>
+  </div>
+
+  <h3>8.3 Active health check (HealthChecker)</h3>
+  <p><b>Idea:</b> har 5 second pe har backend ko <code>GET /health</code> bhejo. Ek ping fail hone pe turant "dead" mat maano (network hiccup ho sakta hai), isliye <b>K lagataar fail → UNHEALTHY</b> (K=3), aur wapas aane ke liye <b>M lagataar success → HEALTHY</b> (M=2). Isko <b>hysteresis</b> kehte hain; up-down-up-down ("flapping") rukta hai.</p>
+  <script type="text/plain" class="src" data-lang="java" data-cap="health/HealthChecker.java">
+public void runOnce() {                                          // ① public: test seedha ek round chala sakta hai
+    List<Backend> backends = registry.all();
+    Map<Backend, Boolean> results = pingAll(backends);           // ② SAB ko ek saath ping (parallel)
+    for (Backend backend : backends) apply(backend, results.getOrDefault(backend, false));
+    streaks.keySet().removeIf(id -> /* hata hua backend */);     // ③ memory leak nahi
+}
+
+private Map<Backend, Boolean> pingAll(List<Backend> backends) {
+    try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {   // ④ har ping = ek virtual thread
+        // futures submit karo, phir .get() se results lo; exception = false (fail)
+    }
+}
+
+private void apply(Backend backend, boolean pingOk) {
+    Streak streak = streaks.computeIfAbsent(backend.id(), id -> new Streak());
+    if (pingOk) {
+        streak.successes++; streak.failures = 0;
+        if (backend.state() == UNHEALTHY && streak.successes >= healthyThreshold) {
+            backend.setState(HEALTHY);
+            backend.clearEjection();                              // ⑤ taaza saboot > purani ejection
+        }
+    } else {
+        streak.failures++; streak.successes = 0;
+        if (backend.state() == HEALTHY && streak.failures >= unhealthyThreshold) backend.setState(UNHEALTHY);
+    }
+}
+  </script>
+  <ul>
+    <li><b>Parallel ping kyun?</b> Agar 3 backends dead hain aur har ping ko poora 1s timeout lagta hai, to ek-ek karke 3s lagta. Parallel mein ~1s.</li>
+    <li><b><code>streaks</code> plain HashMap, lock nahi, kyun?</b> Sirf health-checker thread isse chhuta hai (<code>scheduleWithFixedDelay</code> kabhi do rounds ek saath nahi chalata). Ye <b>thread confinement</b> hai: sabse aasan thread-safety.</li>
+    <li><b>Task ke andar try/catch kyun?</b> Scheduled task mein exception aaya to wo chupchaap hamesha ke liye band ho jata hai.</li>
+  </ul>
+
+  <h3>8.4 Passive health check (PassiveHealthPolicy)</h3>
+  <p>Active check sirf har 5s pe dekhta hai. Passive <b>asli traffic</b> dekhta hai: kisi backend pe lagataar 3 requests fail hui (IO error, timeout, ya 5xx) to use <b>30 second</b> ke liye eject kar do.</p>
+  <script type="text/plain" class="src" data-lang="java" data-cap="health/PassiveHealthPolicy.java">
+public void recordFailure(Backend backend) {
+    backend.recordFailure();
+    int streak = backend.consecutiveFailures().incrementAndGet();
+    if (streak >= threshold) {                                   // ① 3 lagataar
+        boolean alreadyEjected = backend.isEjected();
+        if (!alreadyEjected && !withinEjectionCap()) {           // ② ✨ safety cap
+            log.warn("Not ejecting ... too many backends are already ejected");
+            return;
+        }
+        backend.eject(ejectionTime);                             // ③ deadline = now + 30s
+    }
+}
+
+private boolean withinEjectionCap() {     // kya ek aur eject karne pe bhi fleet ka <= 50% hi out rahega?
+    int total = registry.all().size();
+    long ejected = registry.all().stream().filter(Backend::isEjected).count();
+    return (ejected + 1) * 100 <= (long) total * maxEjectionPercent;
+}
+  </script>
+  <div class="box hard"><b>🔥 Asli bug jo manual testing mein mila (interview story!)</b>
+    Retry lagne ke baad, ek flaky backend ki wajah se failures itni badh gayin ki <b>teeno backends eject ho gaye</b> aur sab clients ko 503. Chhota problem poora outage ban gaya. Fix: <code>max-ejection-percent</code> (default 50%): 3 backends mein max 1 eject hoga, akela backend kabhi eject nahi hoga. "Kharab ek backend, kisi bhi nahi se behtar."
+  </div>
+  <ul>
+    <li><b>Probation:</b> streak ejection pe reset nahi hota. Ejection khatam hone ke baad pehli hi failure pe dobara eject (kyunki streak pehle se ≥ 3); pehli success streak ko 0 kar deti hai.</li>
+    <li><b>4xx failure nahi hai:</b> wo client ki galti hai, backend ki nahi.</li>
+  </ul>
+
+  <h3>8.5 BackendRegistry (full picture)</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="health/BackendRegistry.java">
+public List<Backend> eligible(RequestContext ctx) {
+    List<Backend> snapshot = backends;                            // ① ek hi snapshot poore loop mein
+    List<Backend> result = new ArrayList<>(snapshot.size());
+    for (Backend b : snapshot) {
+        if (b.isAvailable() && !ctx.excludedBackendIds().contains(b.id())) result.add(b);
+    }
+    return result;
+}
+  </script>
+  <p>Add karte waqt: URL validate (http/https + host), weight ≥ 1, trailing <code>/</code> hata do, har backend ko <b>apna alag</b> CircuitBreaker (ek kharab server dusron ko block na kare), id <code>backend-N</code> (AtomicInteger sequence, kabhi reuse nahi).</p>
+
+  <h3>8.6 Ek backend ki life: poora state diagram</h3>
+  <script type="text/plain" class="mm" data-cap="Fig 8.2: Backend ka sach">
+stateDiagram-v2
+    [*] --> Serving
+    Serving --> Ejected: 3 lagataar failed requests (passive, cap ke andar)
+    Ejected --> Serving: 30 sec guzre
+    Ejected --> Ejected: wapas aate hi 1 failure: phir eject (probation)
+    Serving --> Unhealthy: 3 lagataar failed pings (active)
+    Unhealthy --> Serving: 2 lagataar good pings (ejection bhi clear)
+    Serving --> CircuitOpen: failure rate >= 50% of last 10
+    CircuitOpen --> Serving: 10s baad 3 probes success
+  </script>
+
+  <h3>8.7 Interview sawal</h3>
+  <details><summary>Active vs passive health check?</summary>Active: scheduled pings; dead backend traffic ke bina bhi pakadta hai aur recovery detect karta hai, par K x interval seconds lagte hain. Passive: asli requests dekhta hai, turant react karta hai, par recovery khud nahi dekh sakta. Dono saath use kiye.</details>
+  <details><summary>Flapping kya hai?</summary>Backend ka baar-baar up/down hona. K-in-a-row aur M-in-a-row thresholds se roka.</details>
+  <details><summary>Registry mein lock kyun nahi (reads)?</summary>Immutable list + volatile reference. Reader ko ek poori consistent snapshot milti hai; writers (rare) <code>synchronized</code>.</details>
+  <details><summary>Sab backend dead ho to?</summary><code>eligible</code> khaali → LB empty → ProxyService 503.</details>
+  <details><summary>Naya backend start mein HEALTHY kyun?</summary>Optimistic: achha ho to turant kaam, kharab ho to checks kuch second mein hata dete hain. UNHEALTHY se shuru karne se achha backend M x interval late milta.</details>
+</section>
+
+<section id="ch9" data-group="Modules">
+  <h2><span class="num">9</span> Module: <code>resilience</code> (circuit breaker + retry)</h2>
+
+  <div class="io">
+    <div><h5>Kya karta hai</h5>Kharab backend ko rest deta hai (circuit breaker) aur fail hui request ko samajhdari se dobara try karta hai (retry).</div>
+    <div><h5>Input</h5><span class="chip">proxy: permission maangna</span><span class="chip">proxy: success/failure report</span></div>
+    <div><h5>Output</h5><span class="chip">allow / refuse</span><span class="chip">Backend.isAvailable() ka ek hissa</span><span class="chip">backoff duration</span></div>
+  </div>
+
+  <h3>9.1 Files</h3>
+  <table>
+    <tr><th>File</th><th>Kaam</th></tr>
+    <tr><td><code>CircuitBreaker</code></td><td>State machine CLOSED / OPEN / HALF_OPEN. Har backend ka apna.</td></tr>
+    <tr><td><code>CircuitBreakerSettings</code></td><td>Record + validation: windowSize, minimumCalls, failureRatePercent, openDuration, halfOpenProbes.</td></tr>
+    <tr><td><code>RetryPolicy</code></td><td>Kab retry, kitni der ruk ke (exponential backoff + jitter).</td></tr>
+  </table>
+
+  <h3>9.2 Circuit breaker: ghar ke fuse jaisa</h3>
+  <div class="box tip"><b>💡 Analogy</b>Ghar mein fuse: agar wire mein problem aaye to fuse <b>turant bijli kaat deta hai</b> (taaki aag na lage). Kuch der baad aap ek baar switch dabake test karte ho. Theek hua to chalu, nahi to phir kat jayega. Circuit breaker bhi yahi karta hai: kharab backend pe requests bhejna band, taaki log timeout ka wait na karein aur gateway ke threads na atkein.</div>
+  <script type="text/plain" class="mm" data-cap="Fig 9.1: Circuit breaker states">
+stateDiagram-v2
+    [*] --> CLOSED
+    CLOSED --> OPEN: last 10 mein se >= 50% fail (kam se kam 5 calls dekhi)
+    OPEN --> HALF_OPEN: 10 sec guzre (pehla caller shuru karta hai)
+    HALF_OPEN --> CLOSED: 3 probe requests sab success
+    HALF_OPEN --> OPEN: koi ek probe fail (10s ka cooldown phir se)
+    note right of OPEN
+        requests turant mana
+        LB is backend ko chunta hi nahi
+    end note
+    note right of HALF_OPEN
+        sirf 3 test requests
+        baaki dusre backend pe
+    end note
+  </script>
+  <table>
+    <tr><th>State</th><th>Kya hota hai</th></tr>
+    <tr><td><b>CLOSED</b> (normal)</td><td>Sab requests jaati hain. Aakhri N=10 results yaad rakhe jaate hain. Agar kam se kam 5 calls ho chuki hain aur 50% ya zyada fail, to OPEN.</td></tr>
+    <tr><td><b>OPEN</b> (fuse kata)</td><td>Koi request nahi jaati. 10 second baad HALF_OPEN.</td></tr>
+    <tr><td><b>HALF_OPEN</b> (test)</td><td>Sirf 3 "probe" requests allow. Teeno success → CLOSED (purana record saaf). Ek bhi fail → wapas OPEN.</td></tr>
+  </table>
+
+  <h3>9.3 Code: CLOSED mein failure rate</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="resilience/CircuitBreaker.java">
+public void recordFailure() {
+    synchronized (lock) {
+        switch (state) {
+            case CLOSED -> {
+                addToWindow(true);
+                if (windowCount >= settings.minimumCalls()                              // ① kam se kam 5 calls dekhi?
+                        && windowFailures * 100 >= settings.failureRatePercent() * windowCount) {   // ② 50% ya zyada fail?
+                    enterOpen("failure rate ...");
+                }
+            }
+            case HALF_OPEN -> enterOpen("probe failed");      // ③ test fail: turant wapas OPEN
+            case OPEN -> { /* purani request ka late result, ignore */ }
+        }
+    }
+}
+  </script>
+  <div class="box hard"><b>🔥 Window kaise kaam karti hai (ring buffer)</b>
+<pre><code>boolean[] window = new boolean[10];   // true = fail
+addToWindow(boolean failure) {
+    if (windowCount == window.length) {             // buffer full: sabse purana result nikalna hai
+        if (window[windowIndex]) windowFailures--;  // purana fail tha to failure count ghatao
+    } else windowCount++;
+    window[windowIndex] = failure;                  // naya result likho
+    if (failure) windowFailures++;
+    windowIndex = (windowIndex + 1) % window.length;   // aage badho, ghoom ke 0 pe aao
+}</code></pre>
+    Har result O(1) mein, koi list nahi banti, koi sort nahi. Hamesha "aakhri 10 calls" hi yaad rehti hain.
+  </div>
+
+  <h3>9.4 Do-step protocol: peek aur acquire</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="resilience/CircuitBreaker.java">
+/** Lock-free "ek nazar": kya abhi call allow hogi? LB isse use karta hai, slot reserve nahi hota. */
+public boolean allowsTraffic() {
+    return switch (state) {                      // state volatile hai
+        case CLOSED -> true;
+        case OPEN -> cooldownOver();
+        case HALF_OPEN -> probesIssued < settings.halfOpenProbes();
+    };
+}
+
+/** Asli permission: lock ke andar. HALF_OPEN mein probe slot le leta hai. */
+public boolean tryAcquirePermission() {
+    synchronized (lock) {
+        if (state == State.OPEN) {
+            if (!cooldownOver()) return false;
+            enterHalfOpen();                      // ✨ lazy transition: koi timer thread nahi
+        }
+        if (state == State.HALF_OPEN) {
+            if (probesIssued >= settings.halfOpenProbes()) return false;   // sab 3 slots le liye gaye
+            probesIssued++;
+        }
+        return true;
+    }
+}
+  </script>
+  <div class="box warn"><b>⚠ Do alag methods kyun?</b>Har request har backend ke liye "allowsTraffic" poochhti hai (LB ke eligible loop mein). Agar wo lock leta to har request line mein lagti. Isliye peek lock-free (volatile padhna). Asli slot sirf <code>tryAcquirePermission</code> mein lock ke andar milta hai. Peek "haan" bole aur acquire "nahi", to ProxyService doosra backend chun leta hai (<code>denied</code> set).</div>
+  <div class="box warn"><b>⚠ Lock yahan, par TokenBucket mein nahi: kyun?</b>Bucket ki puri state ek immutable object (tokens + time) mein aa jaati hai, to ek CAS kaafi. Breaker ki state mein kai cheezein ek saath badalti hain (state, ring buffer, counters, probe counts); ye ek CAS mein nahi aati. Lock chhota hai aur har backend ka alag.</div>
+
+  <h3>9.5 Ek poora example trace (limit: window 10, min 5, 50%, probes 3)</h3>
+  <table>
+    <tr><th>Event</th><th>Window</th><th>State</th></tr>
+    <tr><td>4 requests fail</td><td>4 calls, 4 fail (100%)</td><td>CLOSED (abhi 5 calls nahi hui)</td></tr>
+    <tr><td>5vi request fail</td><td>5 calls, 5 fail</td><td><b>OPEN</b></td></tr>
+    <tr><td>Agle 10 sec koi bhi request</td><td>-</td><td>OPEN: turant refuse; LB is backend ko skip karta hai</td></tr>
+    <tr><td>10 sec baad pehli request</td><td>-</td><td><b>HALF_OPEN</b> (probe #1)</td></tr>
+    <tr><td>3 probes success</td><td>window saaf</td><td><b>CLOSED</b></td></tr>
+    <tr><td>(ya) 2nd probe fail</td><td>-</td><td>OPEN (cooldown dobara 10s)</td></tr>
+  </table>
+  <p>Ye sab ek test (<code>CircuitBreakerTest</code>, 14 tests, nakli clock) mein hai. Aur ek test mein <b>100 threads ek saath probe maangte hain, aur exactly 3 ko milta hai</b>.</p>
+
+  <h3>9.6 RetryPolicy: kab, kitni der baad</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="resilience/RetryPolicy.java">
+public boolean canRetry(String method, int attemptsMade) {
+    return attemptsMade < maxAttempts && isIdempotent(method);       // ① GET/HEAD/PUT/DELETE aur 3 se kam try
+}
+
+public Duration backoffLimit(int attemptsMade) {                     // ② limit: 50ms, 100ms, 200ms ... (max 1s)
+    double limitMillis = initialBackoff.toMillis() * Math.pow(multiplier, attemptsMade - 1);
+    return Duration.ofMillis((long) Math.min(limitMillis, maxBackoff.toMillis()));
+}
+
+public Duration backoff(int attemptsMade) {                          // ③ asli wait: 0 se limit ke beech RANDOM
+    long limit = backoffLimit(attemptsMade).toMillis();
+    return Duration.ofMillis(limit <= 0 ? 0 : randomBelow.applyAsLong(limit + 1));
+}
+  </script>
+  <table>
+    <tr><th>Failure #</th><th>Wait limit (50ms start, x2)</th><th>Asli wait (random)</th></tr>
+    <tr><td>1</td><td>50 ms</td><td>0 se 50 ms</td></tr>
+    <tr><td>2</td><td>100 ms</td><td>0 se 100 ms</td></tr>
+    <tr><td>3 (max attempts = 3)</td><td>-</td><td>retry nahi, last error return</td></tr>
+  </table>
+  <div class="box tip"><b>💡 Jitter kyun? (Thundering herd)</b>Maan lo 1000 clients ek saath fail hue aur sab ne <i>exactly</i> 100ms baad retry kiya. Backend (jo abhi sambhal raha tha) pe 1000 requests ek saath. Jitter se wait random hota hai, to retries samay mein failte hain. Isko "full jitter" kehte hain.</div>
+  <ul>
+    <li><b>Exponential</b>: har baar wait ki limit double, taaki kharab backend ko sambhalne ka time mile.</li>
+    <li><b>Random source injectable</b>: test mein "hamesha max" wala random de ke predictable banaya.</li>
+    <li><b>Limit (honest):</b> retry budget nahi hai (total retries ko cap karna); GET timeout pe 3 x timeout tak latency ho sakti hai.</li>
+  </ul>
+
+  <h3>9.7 Teeno protections ek saath (confusion door karne ke liye)</h3>
+  <table>
+    <tr><th></th><th>Passive ejection</th><th>Circuit breaker</th><th>Active health check</th></tr>
+    <tr><td>Kya dekhta hai</td><td>Asli requests, lagataar fails</td><td>Asli requests, failure rate</td><td>/health pings</td></tr>
+    <tr><td>Trigger</td><td>3 lagataar</td><td>&gt;= 50% of last 10 (min 5)</td><td>3 lagataar pings fail</td></tr>
+    <tr><td>Kitni der</td><td>30 sec</td><td>10 sec, phir test</td><td>jab tak 2 pings pass na ho</td></tr>
+    <tr><td>Flaky backend (alternate pass/fail)</td><td>nahi pakadta (3 lagataar nahi)</td><td><b>pakadta hai</b></td><td>nahi (ping chal jata hai)</td></tr>
+    <tr><td>Wapas kaise</td><td>time khatam; ya active recovery</td><td>HALF_OPEN probes</td><td>2 good pings</td></tr>
+  </table>
+
+  <h3>9.8 Interview sawal</h3>
+  <details><summary>HALF_OPEN mein kitni requests aur kyun?</summary>3 (configurable). Itna saboot kaafi hai ki backend sach mein theek hai, par itna kam ki kamzor backend pe flood na ho. Baaki requests refuse/re-route ho jaati hain.</details>
+  <details><summary>Circuit breaker aur retry mein fark?</summary>Retry ek request ke liye hai (transient error). Breaker saari requests ke liye hai (backend ka pattern dekhke fail-fast).</details>
+  <details><summary>Late result ka kya hota hai?</summary>Request jo breaker open hone se pehle shuru hui aur baad mein khatam hui: OPEN mein ignore. HALF_OPEN mein probe result gina jata hai (known simplification; Resilience4j permits track karta hai).</details>
+  <details><summary>Permission le ke result report na kiya to?</summary>HALF_OPEN mein probe slot khoya, circuit atak jata. Isliye <code>ProxyService.attempt</code> har raaste pe report karta hai (interrupt pe bhi).</details>
+  <details><summary>Retry storm kaise rokte ho?</summary>Chhota max-attempts, jitter, circuit breaker; aur retry budget (next step, abhi nahi).</details>
+</section>
+
+<section id="ch10" data-group="Modules">
+  <h2><span class="num">10</span> Module: <code>ratelimit</code> (zyada requests rokna)</h2>
+
+  <div class="io">
+    <div><h5>Kya karta hai</h5>Ek client (API key ya IP) ko ek limit se zyada requests nahi bhejne deta; zyada ho to 429.</div>
+    <div><h5>Input</h5><span class="chip">client key string</span><span class="chip">admin se naye settings</span></div>
+    <div><h5>Output</h5><span class="chip">RateLimitResult</span> → <span class="chip">429 + headers</span></div>
+  </div>
+
+  <script type="text/plain" class="mm" data-cap="Fig 10.1: ratelimit package">
+flowchart LR
+    REQ([request]) --> RF["RateLimitFilter<br/>key banata hai"]
+    RF -- "tryAcquire(key)" --> RLM["RateLimitManager<br/>current()"]
+    RLM --> RL{{"RateLimiter interface"}}
+    RL --> TB["TokenBucketRateLimiter"]
+    RL --> SW["SlidingWindowRateLimiter"]
+    TB --> RES["RateLimitResult"]
+    SW --> RES
+    RES --> RF
+    RF -- allowed --> NEXT["aage proxy"]
+    RF -- rejected --> R429(["429 + Retry-After +<br/>X-RateLimit-Limit / -Remaining"])
+    CL["RateLimitCleanupTask<br/>(background)"] -- "removeIdleKeys()" --> RLM
+  </script>
+
+  <h3>10.1 Files</h3>
+  <table>
+    <tr><th>File</th><th>Kaam</th></tr>
+    <tr><td><code>RateLimiter</code></td><td>Interface: <code>tryAcquire(key)</code>, <code>removeIdleKeys()</code>, <code>trackedKeys()</code>.</td></tr>
+    <tr><td><code>RateLimitResult</code></td><td>Record: allowed, limit, remaining, retryAfterSeconds.</td></tr>
+    <tr><td><code>TokenBucketRateLimiter</code></td><td>Burst-friendly algorithm.</td></tr>
+    <tr><td><code>SlidingWindowRateLimiter</code></td><td>Strict "N per window" algorithm.</td></tr>
+    <tr><td><code>RateLimitSettings</code> / <code>RateLimitAlgorithm</code></td><td>Settings record + enum.</td></tr>
+    <tr><td><code>RateLimitManager</code></td><td>Active limiter (volatile), runtime reconfigure.</td></tr>
+    <tr><td><code>RateLimitFilter</code></td><td>Servlet filter: key banao, check karo, 429.</td></tr>
+    <tr><td><code>RateLimitCleanupTask</code></td><td>Background thread, idle keys hatata hai.</td></tr>
+  </table>
+
+  <h3>10.2 Token Bucket: samjho pehle</h3>
+  <div class="box tip"><b>💡 Analogy: paani ki balti aur tap</b>Balti mein max 100 token (<b>capacity</b>). Har request 1 token leti hai. Nal se har second 50 token (<b>refill</b>) tapakte hain, balti bhar jaane pe aur nahi. Balti khaali = 429. Isse <b>burst</b> milta hai (ek saath 100 request ok), par lambe samay mein average sirf 50/sec.</div>
+  <h4>"Lazy refill": koi timer thread nahi</h4>
+  <p>Token jodne ke liye koi background thread nahi. Jab request aati hai, tab hisaab lagate hain:<br>
+     <code>tokens = min(capacity, purane_tokens + beete_seconds x refillPerSecond)</code><br>
+     Idle client ka koi CPU kharcha nahi.</p>
+  <script type="text/plain" class="src" data-lang="java" data-cap="ratelimit/TokenBucketRateLimiter.java">
+private record BucketState(double tokens, long lastRefillNanos) {}   // ① IMMUTABLE state
+
+public RateLimitResult tryAcquire(String key) {
+    AtomicReference<BucketState> bucket = buckets.computeIfAbsent(key,            // ② atomic create (full bucket)
+            k -> new AtomicReference<>(new BucketState(capacity, time.nanoTime())));
+
+    while (true) {                                                                 // ③ CAS loop
+        BucketState current = bucket.get();
+        long now = time.nanoTime();
+        double tokens = refilled(current, now);                                    // ④ lazy refill
+
+        if (tokens < 1.0) {                                                        // ⑤ khaali
+            long retryAfter = (long) Math.ceil((1.0 - tokens) / refillPerSecond);
+            return RateLimitResult.rejected(capacity, Math.max(1, retryAfter));    //    state NAHI badli, to CAS nahi
+        }
+        BucketState next = new BucketState(tokens - 1.0, now);                     // ⑥ naya object
+        if (bucket.compareAndSet(current, next)) {                                 // ⑦ install
+            return RateLimitResult.allowed(capacity, (long) Math.floor(next.tokens()));
+        }
+        // ⑧ CAS fail = dusre thread ne pehle update kiya: loop, taaza state se dobara
+    }
+}
+  </script>
+  <div class="box hard"><b>🔥 Beginner ke 4 sawal, 4 jawab</b>
+    <ol>
+      <li><b>State do alag AtomicDouble/AtomicLong mein kyun nahi?</b> tokens aur lastRefill <i>saath</i> badalne chahiye. Do alag atomics ke beech ek thread ghus sakta hai (half-update dikhega). Ek immutable object + ek CAS = dono ek saath.</li>
+      <li><b>Ek token do threads ko kaise nahi mil sakta?</b> Dono ne <code>current</code> padha, dono ne <code>next</code> banaya. <code>compareAndSet</code> sirf ek ka jeetega (jiska <code>current</code> abhi bhi latest hai). Doosra false pata hai aur dobara try karta hai.</li>
+      <li><b>Reject pe CAS kyun nahi?</b> Kuch badla hi nahi. Hamle ke time (jab bahut rejects aate hain) contention bhi nahi hota.</li>
+      <li><b>ABA problem?</b> Value A→B→A ho jaaye to CAS ko dhokha mil sakta hai. Hum har baar <i>naya object</i> banate hain, to pehle wala object wapas nahi aa sakta (reference alag).</li>
+    </ol>
+  </div>
+  <h4>Example trace: capacity 5, refill 1/sec</h4>
+  <table>
+    <tr><th>Time</th><th>Event</th><th>Tokens</th><th>Result</th></tr>
+    <tr><td>t=0</td><td>5 requests</td><td>5 → 0</td><td>sab allowed (burst)</td></tr>
+    <tr><td>t=0</td><td>6vi request</td><td>0</td><td>429, Retry-After: 1</td></tr>
+    <tr><td>t=0.9s</td><td>request</td><td>0.9</td><td>429 (1 token se kam)</td></tr>
+    <tr><td>t=1.0s</td><td>request</td><td>1.0</td><td>allowed (0.9 yaad rakha gaya)</td></tr>
+    <tr><td>t=1000s</td><td>idle ke baad 20 requests</td><td>capacity 5 se upar nahi</td><td>sirf 5 allowed</td></tr>
+  </table>
+  <h4>Idle key cleanup: "full bucket == naya bucket"</h4>
+  <p>Agar kisi key ka bucket wapas full ho chuka hai to wo bilkul naye bucket jaisa hai, use delete karne se koi information nahi jaati. To <code>removeIdleKeys()</code> unhi buckets ko hatata hai jo <code>refilled(...) &gt;= capacity</code> hain (<code>computeIfPresent</code> se atomic). Isse memory unbounded nahi badhti.</p>
+
+  <h3>10.3 Sliding Window Counter</h3>
+  <div class="box hard"><b>🔥 Problem: Fixed window ka "boundary burst"</b>
+    Limit 10/10sec, fixed windows [0-10), [10-20). Client ne 9.9s pe 10 requests bheji (ok), phir 10.0s pe 10 aur (naya window, ok). 0.1 sec mein <b>20 requests</b> ho gayi (limit se double)!
+  </div>
+  <p><b>Fix:</b> sirf do counters rakho (<i>pichhla window</i> aur <i>abhi ka window</i>), aur pichhle ka kitna hissa abhi bhi "count" hota hai uska weighted estimate nikalo:</p>
+  <p style="text-align:center;font-size:18px"><code>estimate = previous x (1 - kitna current window beet chuka) + current</code></p>
+  <table>
+    <tr><th>Time</th><th>previous</th><th>current</th><th>elapsed</th><th>estimate</th><th>Faisla (limit 10)</th></tr>
+    <tr><td>19.9s (10 requests aayi)</td><td>0</td><td>10</td><td>99%</td><td>10</td><td>aur nahi</td></tr>
+    <tr><td>20.1s (naya window)</td><td>10</td><td>0</td><td>1%</td><td>9.9</td><td>9.9 + 1 &gt; 10: <b>reject</b></td></tr>
+    <tr><td>25s</td><td>10</td><td>0</td><td>50%</td><td>5</td><td>5 aur allowed</td></tr>
+    <tr><td>30s+ (2 windows idle)</td><td>0</td><td>0</td><td>-</td><td>0</td><td>fresh</td></tr>
+  </table>
+  <script type="text/plain" class="src" data-lang="java" data-cap="ratelimit/SlidingWindowRateLimiter.java (core)">
+private record WindowState(long windowIndex, long previousCount, long currentCount) {}   // immutable
+
+while (true) {
+    WindowState stored = ref.get();
+    long now = time.nanoTime();
+    WindowState current = rolledTo(stored, windowIndex(now));         // ① naye window mein aa gaye to shift
+    long elapsedInWindow = now - current.windowIndex() * windowNanos;
+
+    double estimate = estimate(current, elapsedInWindow);             // ② previous*(1-f) + current
+    if (estimate + 1 > limit + EPSILON) {
+        return RateLimitResult.rejected(limit, retryAfterSeconds(current, elapsedInWindow));
+    }
+    WindowState next = new WindowState(current.windowIndex(), current.previousCount(), current.currentCount() + 1);
+    if (ref.compareAndSet(stored, next)) { ... return allowed ... }  // ③ same CAS pattern
+}
+
+private static WindowState rolledTo(WindowState state, long index) {
+    if (index <= state.windowIndex()) return state;                                        // same window
+    if (index == state.windowIndex() + 1) return new WindowState(index, state.currentCount(), 0);  // next: current → previous
+    return new WindowState(index, 0, 0);                                                   // 2+ windows idle: sab bhula do
+}
+  </script>
+  <ul>
+    <li><b><code>Math.floorDiv</code></b> window index mein: nanoTime negative ho sakta hai, simple <code>/</code> zero ki taraf round karta hai aur ek double-length window bana deta.</li>
+    <li><b>Retry-After sahi nikalna:</b> sirf "window khatam hone tak" batana galat hoga. Code inequality solve karta hai (do cases: isi window mein previous kab itna ghat jaye, ya agle window ke baad). Ek test prove karta hai ki "bataya hua time ruko to request pakka allowed hoti hai".</li>
+    <li><b>Approximation:</b> maanta hai pichhle window ki requests barabar failee thi. Exact tareeka (har request ka timestamp) memory-heavy hai.</li>
+  </ul>
+
+  <h3>10.4 Token Bucket vs Sliding Window: kab kaun</h3>
+  <table>
+    <tr><th></th><th>Token bucket</th><th>Sliding window counter</th><th>Fixed window</th><th>Sliding log</th></tr>
+    <tr><td>Burst</td><td>haan, capacity tak</td><td>nahi (limit/window)</td><td>boundary pe 2x</td><td>nahi</td></tr>
+    <tr><td>Memory per key</td><td>2 numbers</td><td>3 numbers</td><td>2 numbers</td><td>har request ka timestamp</td></tr>
+    <tr><td>Kab</td><td>bursty par legit clients</td><td>"N per period" strictly (OTP, login)</td><td>simple, galat</td><td>exact, mehnga</td></tr>
+  </table>
+
+  <h3>10.5 RateLimitFilter: filter mein kya hota hai</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="ratelimit/RateLimitFilter.java">
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE + 20)
+public class RateLimitFilter extends OncePerRequestFilter {
+
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return !enabled || !request.getRequestURI().startsWith("/api/");      // ① sirf /api/** pe
+    }
+
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        RateLimitResult result = rateLimits.current().tryAcquire(clientKey(request));   // ② active limiter se pucho
+
+        response.setHeader("X-RateLimit-Limit", String.valueOf(result.limit()));
+        response.setHeader("X-RateLimit-Remaining", String.valueOf(result.remaining()));
+
+        if (result.allowed()) { chain.doFilter(request, response); return; }   // ③ aage badho
+
+        response.setStatus(429);                                               // ④ ruk jao, backend tak jaana hi nahi
+        response.setHeader("Retry-After", String.valueOf(result.retryAfterSeconds()));
+        ...json body...
+    }
+
+    static String clientKey(HttpServletRequest request) {
+        String apiKey = request.getHeader("X-API-Key");
+        if (apiKey != null && !apiKey.isBlank()) return "key:" + apiKey;       // ⑤ prefix: key aur IP alag buckets
+        return "ip:" + request.getRemoteAddr();
+    }
+}
+  </script>
+  <ul>
+    <li><b>Filter kyun, controller mein kyun nahi?</b> Filter controller se pehle chalta hai, to rejected request body bhi nahi padhti, backend bhi nahi chunti: bahut sasta.</li>
+    <li><b>Prefix <code>key:</code>/<code>ip:</code> kyun?</b> Kisi ne API key = "1.2.3.4" rakhi to kisi aur ke IP bucket se na takraye.</li>
+    <li><b>OncePerRequestFilter</b>: ek request pe ek hi baar chale (forward/error dispatch pe dobara nahi).</li>
+    <li><b>Limitation (honest):</b> API key validate nahi hoti, to attacker har baar naya random key bhej ke naya bucket pa sakta hai. Production mein pehle key validate karte hain, aur IP bhi saath mein limit karte hain.</li>
+  </ul>
+
+  <h3>10.6 RateLimitManager + CleanupTask</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="ratelimit/RateLimitManager.java">
+private record Active(RateLimiter limiter, RateLimitSettings settings) {}   // dono ek saath swap hote hain
+private volatile Active active;
+
+public void reconfigure(RateLimitSettings settings) {
+    this.active = new Active(create(settings), settings);   // ① pehle BANAO (validate ho jayega, galat to exception)
+}                                                           // ② phir ek write se publish. Fail hua to purana chalta rahega
+  </script>
+  <p><b>CleanupTask:</b> ek daemon thread (<code>ScheduledExecutorService</code>) jo har 60s <code>removeIdleKeys()</code> bulata hai. Task ke andar <code>try/catch</code> (warna ek exception se hamesha ke liye band). Daemon isliye ki JVM band hone pe ye atka na rahe.</p>
+
+  <h3>10.7 Interview sawal</h3>
+  <details><summary>Token bucket vs sliding window?</summary>Token bucket burst allow karta hai aur average rate control karta hai. Sliding window "N per period" strictly rakhta hai. Fixed window mein boundary burst problem hai, sliding window counter use sasta karke fix karta hai.</details>
+  <details><summary>Lock-free kaise?</summary>Immutable state object + <code>AtomicReference.compareAndSet</code> loop. Koi thread kisi ko block nahi karta.</details>
+  <details><summary>2 gateway instances pe rate limit?</summary>Abhi har instance ka apna counter hai (asli limit N x). Solution: Redis + atomic Lua script (check + decrement ek step mein). Tradeoff: network hop, Redis dependency, fallback socho.</details>
+  <details><summary>Memory unbounded kyun nahi?</summary>Cleanup task idle keys (full bucket / 2 idle windows) hata deta hai, <code>computeIfPresent</code> se atomically.</details>
+  <details><summary>Rate limit ki jagah 429 kyun, 503 kyun nahi?</summary>429 = "client tum zyada tez ho". 503 = "server serve nahi kar sakta". Alag meaning, client ka behaviour alag (Retry-After).</details>
+</section>
+
+<section id="ch11" data-group="Modules">
+  <h2><span class="num">11</span> Module: <code>metrics</code> (gateway ka report card)</h2>
+
+  <div class="io">
+    <div><h5>Kya karta hai</h5>Har /api request ka status aur latency naapta hai; total, req/sec, status counts, p50/p95/p99 deta hai.</div>
+    <div><h5>Input</h5><span class="chip">MetricsFilter se (status, latency nanos)</span></div>
+    <div><h5>Output</h5><span class="chip">MetricsSnapshot</span> → Admin API <code>/admin/metrics</code></div>
+  </div>
+
+  <h3>11.1 Files</h3>
+  <table>
+    <tr><th>File</th><th>Kaam</th></tr>
+    <tr><td><code>MetricsFilter</code></td><td>Filter: start timer, request chalao, <code>finally</code> mein record.</td></tr>
+    <tr><td><code>MetricsRegistry</code></td><td>Counters ka ghar: total, status map, histogram, recent rate, uptime.</td></tr>
+    <tr><td><code>LatencyHistogram</code></td><td>Fixed buckets of <code>LongAdder</code>; percentile nikalta hai.</td></tr>
+    <tr><td><code>RecentRate</code></td><td>Pichhle 10 sec ka requests/second.</td></tr>
+    <tr><td><code>MetricsSnapshot</code></td><td>Read-only record JSON ke liye.</td></tr>
+  </table>
+
+  <h3>11.2 MetricsFilter: 429 bhi kaise gine jaate hain?</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="metrics/MetricsFilter.java">
+@Order(Ordered.HIGHEST_PRECEDENCE + 10)       // ✨ RateLimitFilter (+20) se PEHLE
+protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+        throws ServletException, IOException {
+    long start = time.nanoTime();
+    int status = 500;                          // ① agar chain exception phenke, ye maana jaye
+    try {
+        chain.doFilter(request, response);     // ② baaki filters + controller
+        status = response.getStatus();         // ③ normal: asli status
+    } finally {
+        metrics.recordRequest(status, time.nanoTime() - start);   // ④ HAMESHA record
+    }
+}
+  </script>
+  <div class="box tip"><b>💡 Filter chain ek pyaaz jaisi hai</b>MetricsFilter bahar ki parat hai. Rate limiter uske <i>andar</i>. Jab rate limiter 429 deta hai to wo wapas MetricsFilter ke paas se guzarta hai, to 429 bhi gina jata hai. Agar metrics rate limiter ke baad hota to rejected requests dikhte hi nahi.</div>
+
+  <h3>11.3 Latency histogram: sabse interesting idea</h3>
+  <p><b>Problem:</b> p99 nikalne ke liye sab latencies yaad rakhna? Memory badhti jaati hai. <b>Hal:</b> latency ko <i>buckets</i> mein ginte jao.</p>
+  <script type="text/plain" class="mm" data-cap="Fig 11.1: Histogram buckets">
+flowchart LR
+    L(["latency = 37 ms"]) --> F["pehla bound jo >= 37 ho dhundo"]
+    F --> B[("bucket '<= 50 ms'<br/>LongAdder.increment()")]
+    subgraph Buckets["Buckets (ms)"]
+        direction LR
+        b1["1"] --- b2["2"] --- b3["5"] --- b4["10"] --- b5["25"] --- b6["50"] --- b7["75"] --- b8["100"] --- b9["..."] --- b10["10000"] --- b11["overflow"]
+    end
+  </script>
+  <script type="text/plain" class="src" data-lang="java" data-cap="metrics/LatencyHistogram.java">
+private static final long[] BOUNDS_MS = {1, 2, 5, 10, 25, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 2000, 5000, 10000};
+private final LongAdder[] buckets = new LongAdder[BOUNDS_MS.length + 1];   // +1 = overflow
+
+public void record(long latencyNanos) {
+    double latencyMs = latencyNanos / 1_000_000.0;
+    int index = BOUNDS_MS.length;                       // default: overflow
+    for (int i = 0; i < BOUNDS_MS.length; i++) {
+        if (latencyMs <= BOUNDS_MS[i]) { index = i; break; }
+    }
+    buckets[index].increment();                         // ✨ ek lock-free increment, bas
+}
+
+public long percentileMs(double percentile) {
+    // sab bucket counts padho, total nikalo
+    long rank = (long) Math.ceil(percentile / 100.0 * total);   // "rank-wi sabse tez request"
+    long seen = 0;
+    for (int i = 0; i < counts.length; i++) {
+        seen += counts[i];
+        if (seen >= rank) return BOUNDS_MS[Math.min(i, BOUNDS_MS.length - 1)];   // us bucket ka upar ka bound
+    }
+}
+  </script>
+  <table>
+    <tr><th>Example: 100 requests</th><th>Bucket</th></tr>
+    <tr><td>90 requests ~3ms</td><td>&lt;= 5ms ke bucket mein</td></tr>
+    <tr><td>9 requests ~40ms</td><td>&lt;= 50ms</td></tr>
+    <tr><td>1 request ~400ms</td><td>&lt;= 500ms</td></tr>
+    <tr><td>p50 → rank 50</td><td>5 ms (pehle 90 isi bucket mein)</td></tr>
+    <tr><td>p95 → rank 95</td><td>50 ms (90 + 5vi ke baad)</td></tr>
+    <tr><td>p99 → rank 99</td><td>50 ms</td></tr>
+    <tr><td>p100 → rank 100</td><td>500 ms</td></tr>
+  </table>
+  <div class="box warn"><b>⚠ Trade-off (spec ne comment maanga tha)</b>
+    <b>Fayda:</b> record = ek lock-free increment (constant time); memory fixed; padhne pe koi sort nahi, writers rukte nahi; start se ab tak <i>sab</i> requests cover.<br>
+    <b>Nuksaan:</b> p99 ek <i>upper bound</i> hai ("99% requests ne max itna time liya"), exact nahi. Ring buffer exact hota, par write pe lock/CAS, read pe sort, aur sirf aakhri N requests. Exact numbers ke liye load tester hai.
+  </div>
+
+  <h3>11.4 Requests per second (pichhle 10 sec) bina background thread ke</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="metrics/RecentRate.java">
+void record(long epochSecond) {
+    int slot = (int) (epochSecond % windowSeconds);            // ① 10 slots, slot = second % 10
+    long holding = slotSecond.get(slot);
+    if (holding != epochSecond && slotSecond.compareAndSet(slot, holding, epochSecond)) {
+        slotCount.set(slot, 0);                                // ② naya second: jeetne wala thread slot saaf karta hai
+    }
+    slotCount.incrementAndGet(slot);
+}
+
+double perSecond(long now) {
+    long total = 0;
+    for (int i = 0; i < windowSeconds; i++) {
+        long second = slotSecond.get(i);
+        if (now - second < windowSeconds && second <= now) total += slotCount.get(i);   // ③ sirf 10s ke andar wale
+    }
+    return total / (double) windowSeconds;
+}
+  </script>
+  <p>Har slot yaad rakhta hai wo kaun se second ka hai. Purana second hua to ignore. Chhoti kamzori (documented): clear aur increment ke beech ka ek increment kho sakta hai; gauge ke liye theek.</p>
+
+  <h3>11.5 MetricsRegistry</h3>
+  <ul>
+    <li><code>totalRequests</code>: <code>LongAdder</code></li>
+    <li><code>statusCounts</code>: <code>ConcurrentHashMap&lt;Integer, LongAdder&gt;</code>, <code>computeIfAbsent(status, ...)</code> atomic hai, to ek status ke do counters nahi banenge.</li>
+    <li><code>snapshot()</code>: <code>TreeMap</code> se status codes sorted JSON.</li>
+    <li>Per-backend stats alag nahi rakhe: har <code>Backend</code> ke paas pehle se apne counters hain (single source of truth).</li>
+  </ul>
+  <h3>11.6 Interview sawal</h3>
+  <details><summary>LongAdder vs AtomicLong?</summary>Bahut writers + kam readers (metrics): LongAdder updates ko cells mein baant ke contention ghatata hai, padhte waqt jodta hai. AtomicLong ek hi hot variable pe CAS retries karta hai.</details>
+  <details><summary>Histogram ya ring buffer?</summary>Upar 11.3 ka trade-off table. Short answer: lock-free, fixed memory, approximate bucket upper-bound.</details>
+  <details><summary>Prometheus kyun nahi?</summary>Project ka goal from-scratch tha. Production mein Micrometer se export karke Prometheus/Grafana.</details>
+</section>
+
+<section id="ch12" data-group="Modules">
+  <h2><span class="num">12</span> Module: <code>admin</code> (operator ki chaabi)</h2>
+
+  <div class="io">
+    <div><h5>Kya karta hai</h5>Runtime pe backends add/remove, algorithm badalna, limits badalna, metrics dekhna.</div>
+    <div><h5>Input</h5><span class="chip">HTTP + X-Admin-Key + JSON</span></div>
+    <div><h5>Output</h5><span class="chip">JSON</span> aur <span class="chip">registry/managers mein badlav</span></div>
+  </div>
+
+  <h3>12.1 Endpoints</h3>
+  <table>
+    <tr><th>Call</th><th>Kya hota hai</th><th>Kisko chhuta hai</th></tr>
+    <tr><td><code>GET /admin/metrics</code></td><td>Gateway totals + per-backend stats</td><td>MetricsRegistry, BackendRegistry</td></tr>
+    <tr><td><code>GET /admin/backends</code></td><td>List with health, circuit, active connections</td><td>BackendRegistry</td></tr>
+    <tr><td><code>POST /admin/backends</code></td><td>{url, weight} add → 201</td><td>BackendRegistry.add</td></tr>
+    <tr><td><code>DELETE /admin/backends/{id}</code></td><td>204 ya 404</td><td>BackendRegistry.remove</td></tr>
+    <tr><td><code>GET /admin/config</code></td><td>Active LB + rate-limit settings</td><td>LoadBalancerManager, RateLimitManager</td></tr>
+    <tr><td><code>PUT /admin/lb</code></td><td>Algorithm switch</td><td>LoadBalancerManager.switchTo</td></tr>
+    <tr><td><code>PUT /admin/ratelimit</code></td><td>Algorithm / limits (sab optional)</td><td>RateLimitManager.reconfigure</td></tr>
+  </table>
+
+  <h3>12.2 Files</h3>
+  <table>
+    <tr><th>File</th><th>Kaam</th></tr>
+    <tr><td><code>AdminKeyFilter</code></td><td>Security: X-Admin-Key + optional IP allow list.</td></tr>
+    <tr><td><code>AdminController</code></td><td>Patla: HTTP ↔ managers.</td></tr>
+    <tr><td><code>AdminExceptionHandler</code></td><td>Galat input → 400 JSON (sirf AdminController ke liye).</td></tr>
+    <tr><td><code>AdminDtos</code></td><td>Request/response records (JSON ka shape).</td></tr>
+  </table>
+
+  <h3>12.3 AdminKeyFilter ka code</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="admin/AdminKeyFilter.java">
+protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+        throws ServletException, IOException {
+    if (expectedKey.length == 0) {                                   // ① key set hi nahi = admin BAND (fail closed)
+        reject(response, 403, "Admin API is disabled ..."); return;
+    }
+    if (!allowedIps.isEmpty() && !allowedIps.contains(request.getRemoteAddr())) {   // ② optional IP restriction
+        reject(response, 403, "Admin API is not available from this address"); return;
+    }
+    String provided = request.getHeader("X-Admin-Key");
+    if (provided == null || !MessageDigest.isEqual(                  // ③ constant-time compare
+            provided.getBytes(UTF_8), expectedKey)) {
+        reject(response, 401, "Missing or invalid X-Admin-Key"); return;
+    }
+    chain.doFilter(request, response);                               // ④ sab theek: aage
+}
+  </script>
+  <div class="box hard"><b>🔥 Timing attack kya hai? (aur <code>MessageDigest.isEqual</code> kyun)</b>
+    <code>String.equals</code> pehla galat character milte hi ruk jata hai. Jitni zyada leading characters sahi, utna zyada time lagta hai. Attacker response time naap ke key ek-ek character karke guess kar sakta hai. <code>MessageDigest.isEqual</code> hamesha poori length compare karta hai (constant time), to time se kuch pata nahi chalta.
+  </div>
+  <ul>
+    <li><b>Fail closed:</b> key bhool gaye to admin khula nahi, band rahega.</li>
+    <li><b>IP check <code>getRemoteAddr()</code> se:</b> TCP peer, header nahi, spoof nahi hota. (Load balancer ke peeche peer LB ka IP hoga, wahan security group se restrict karo.)</li>
+    <li>Admin API rate limit nahi hoti: overload mein operator ko kaam karna hai.</li>
+    <li><b>Limitation:</b> ek shared key, HTTP pe sniff ho sakti hai. Production mein TLS + network restriction.</li>
+  </ul>
+
+  <h3>12.4 Controller: runtime changes safe kaise?</h3>
+  <script type="text/plain" class="src" data-lang="java" data-cap="admin/AdminController.java">
+@PutMapping("/ratelimit")
+public ConfigView updateRateLimit(@RequestBody UpdateRateLimitRequest request) {
+    RateLimitSettings current = rateLimits.settings();
+    RateLimitSettings updated = new RateLimitSettings(
+            request.algorithm() != null ? request.algorithm() : current.algorithm(),    // ① missing field = purani value
+            request.capacity()  != null ? request.capacity()  : current.capacity(),
+            ... );
+    rateLimits.reconfigure(updated);       // ② invalid ho to IllegalArgumentException → 400 aur purana limiter chalta rahega
+    return config();
+}
+  </script>
+  <ul>
+    <li><b>JSON ↔ record:</b> Spring Boot 4 ka Jackson 3 records ko khud serialize/deserialize karta hai. Humne Jackson ka ek import bhi nahi kiya.</li>
+    <li><b>DTO kyun (<code>BackendView</code>)?</b> <code>Backend</code> ke andar atomics, circuit breaker jaisa internals hai. DTO public JSON contract hai: internals badlo to clients nahi tootte.</li>
+    <li><b>@RestControllerAdvice(assignableTypes = AdminController.class)</b>: error handler sirf admin pe lagta hai, proxy ke errors ko nahi chhedta.</li>
+    <li>Changes memory mein hain: restart pe config file ki values wapas.</li>
+  </ul>
+
+  <h3>12.5 Interview sawal</h3>
+  <details><summary>Admin API kaise secure ki?</summary>Static key constant-time compare se, optional IP allow list, empty key = disabled. Kamzori: shared secret. Production: TLS, private network, per-user auth, audit log.</details>
+  <details><summary>Runtime pe backend delete karo to chalti requests?</summary>Unke paas <code>Backend</code> ka reference hai, wo khatam kar leti hain. Registry naye requests ko wo backend nahi dikhata.</details>
+</section>
+
+<section id="ch13" data-group="Modules">
+  <h2><span class="num">13</span> Module: <code>demo-backend</code> (nakli server)</h2>
+  <div class="io">
+    <div><h5>Kya karta hai</h5>Ek chhota Spring Boot app jo healthy, slow ya flaky server ban sakta hai, taaki gateway ko test kar sakein.</div>
+    <div><h5>Input</h5><span class="chip">gateway ki requests</span><span class="chip">CLI argument: port</span></div>
+    <div><h5>Output</h5><span class="chip">JSON jawab</span></div>
+  </div>
+  <table>
+    <tr><th>Endpoint</th><th>Kya karta hai</th><th>Kis liye</th></tr>
+    <tr><td><code>GET /health</code></td><td>{"status":"UP"}</td><td>Active health check</td></tr>
+    <tr><td><code>GET /api/hello</code></td><td>backendId aur port batata hai</td><td>Load balancing dekhna</td></tr>
+    <tr><td><code>GET /api/slow?ms=500</code></td><td>500 ms sota hai (max 60s)</td><td>Timeout, least-connections</td></tr>
+    <tr><td><code>GET /api/fail?rate=0.5</code></td><td>~50% baar HTTP 500</td><td>Breaker, retry</td></tr>
+    <tr><td><code>POST /api/echo</code></td><td>Body wapas</td><td>Body/method preserve test</td></tr>
+  </table>
+  <script type="text/plain" class="src" data-lang="java" data-cap="demobackend/DemoBackendApplication.java">
+public static void main(String[] args) {
+    SpringApplication app = new SpringApplication(DemoBackendApplication.class);
+    // "java -jar demo-backend.jar 8082": pehla argument = port.
+    // Default properties ki priority sabse kam hai, to --server.port=... ya application.properties jeet jayega
+    app.setDefaultProperties(Map.of("server.port", parsePort(args)));
+    app.run(args);
+}
+  </script>
+  <div class="box hard"><b>🔥 Asli bug (interview story)</b>Shuru mein <code>application.properties</code> mein bhi <code>server.port=8081</code> tha. Wo default properties se <b>upar</b> hota hai, to CLI wala port ignore hua aur teeno instances 8081 pe lad pade. Manual testing mein pakda. Fix: maine wo property hata di aur comment daala. Seekh: Spring mein property sources ki priority hoti hai.</div>
+  <ul>
+    <li><code>/api/fail</code> mein <code>ThreadLocalRandom</code> (har thread ka apna random, koi shared lock nahi).</li>
+    <li><code>/api/slow</code> mein sleep cap (typo se thread ghanton na atke).</li>
+  </ul>
+</section>
+
+<section id="ch14" data-group="Modules">
+  <h2><span class="num">14</span> Module: <code>load-tester</code> (traffic generator)</h2>
+  <div class="io">
+    <div><h5>Kya karta hai</h5>N parallel clients se gateway pe duration tak requests bhejta hai aur table print karta hai.</div>
+    <div><h5>Input</h5><span class="chip">url</span><span class="chip">concurrency</span><span class="chip">duration</span><span class="chip">api-key (optional)</span></div>
+    <div><h5>Output</h5><span class="chip">total, req/s, errors, 429, p50/p95/p99</span></div>
+  </div>
+  <script type="text/plain" class="mm" data-cap="Fig 14.1: Load tester ka flow">
+sequenceDiagram
+    participant M as main thread
+    participant W as N virtual threads
+    participant G as Gateway
+    M->>W: N workers shuru (deadline = now + duration)
+    loop deadline tak
+        W->>G: GET url
+        G-->>W: 2xx / 429 / 5xx ya IO error
+        W->>W: apne WorkerStats mein ginti, 2xx ka latency rakho
+    end
+    W-->>M: WorkerStats (Future.get)
+    M->>M: merge + latencies sort
+    M->>M: table print (nearest-rank percentiles)
+  </script>
+  <table>
+    <tr><th>File</th><th>Kaam</th></tr>
+    <tr><td><code>LoadTester</code></td><td>main(): args parse, run, print. Galat args pe usage + exit code 2.</td></tr>
+    <tr><td><code>LoadTestConfig</code></td><td>Record + parsing (<code>30</code>, <code>30s</code>, <code>2m</code>).</td></tr>
+    <tr><td><code>LoadTestRunner</code></td><td>N virtual threads, har ek loop chalata hai.</td></tr>
+    <tr><td><code>LoadTestResult</code></td><td>Counters + sorted latencies. <code>errors()</code> = 5xx + no response (429 error nahi).</td></tr>
+    <tr><td><code>Percentiles</code></td><td>Nearest-rank: sorted array ka <code>ceil(p/100 x n)</code>-vaan element.</td></tr>
+    <tr><td><code>ReportFormatter</code></td><td>Table banata hai.</td></tr>
+  </table>
+  <script type="text/plain" class="src" data-lang="java" data-cap="loadtest/LoadTestRunner.java (core)">
+private static final class WorkerStats {        // sirf EK worker thread isko chhuta hai
+    long success; long rateLimited; long serverErrors; long networkErrors;   // plain long, atomic nahi
+    long[] latencies = new long[1024];
+}
+
+private WorkerStats work(HttpRequest request, long deadlineNanos) {
+    WorkerStats stats = new WorkerStats();
+    while (deadlineNanos - System.nanoTime() > 0) {                  // ① deadline tak
+        long start = System.nanoTime();
+        try {
+            HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
+            long latency = System.nanoTime() - start;
+            int status = response.statusCode();
+            if (status >= 200 && status < 300) { stats.success++; stats.addLatency(latency); }
+            else if (status == 429) stats.rateLimited++;
+            else if (status >= 500) stats.serverErrors++;
+            else stats.otherClientErr++;
+        } catch (IOException e) { stats.networkErrors++; }
+    }
+    return stats;
+}
+  </script>
+  <ul>
+    <li><b>Virtual thread per client:</b> har client ka kaam "bhejo, intezaar karo, phir bhejo". Hazaron blocked clients sasti.</li>
+    <li><b>Atomics kyun nahi?</b> Har worker ka apna <code>WorkerStats</code>. Koi share nahi, to lock/atomics ki zarurat nahi aur tester khud bottleneck nahi banta. Aakhir mein main thread merge karta hai (<code>Future.get()</code> visibility guarantee deta hai).</li>
+    <li><b>Latency sirf 2xx ki:</b> 429 aur errors turant aa sakte hain, unhe milane se percentiles bekaar ho jaate.</li>
+    <li><b>Closed-loop model:</b> jawab aane ke baad hi agli request. Server atka to tester kam requests bhejta hai (coordinated omission): tail latency thoda achha dikhti hai. Open-loop (fixed rate) alag tarika hai. Ye limitation README mein likhi hai.</li>
+    <li>Benchmark se pehle rate limit badhao (<code>PUT /admin/ratelimit</code>), warna aap 429 naapoge.</li>
+  </ul>
+</section>
+
+<section id="ch15" data-group="Connect Everything">
+  <h2><span class="num">15</span> Ek request ki poori zindagi (sab kuch jodta hai)</h2>
+  <p>Ab tak aapne har module alag padha. Yahan ek asli request ko shuru se aakhir tak follow karte hain, class aur method ke naam ke saath. Maan lo gateway chal raha hai (RR, 3 backends: 8081, 8082, 8083, sab healthy).</p>
+  <div class="box info"><b>Request</b><code>GET http://localhost:8080/api/hello?name=a%20b</code> with header <code>X-API-Key: alice</code></div>
+
+  <h3>15.1 Happy path: step by step</h3>
+  <ol class="steps">
+    <li><b>Tomcat</b> request leta hai, ek virtual thread deta hai.</li>
+    <li><b><code>AdminKeyFilter</code></b>: URL <code>/admin</code> se shuru nahi hota, to <code>shouldNotFilter = true</code>, skip.</li>
+    <li><b><code>MetricsFilter</code></b> (+10): <code>start = nanoTime()</code>, <code>chain.doFilter</code> bulata hai.</li>
+    <li><b><code>RateLimitFilter</code></b> (+20): key = <code>"key:alice"</code>. <code>TokenBucketRateLimiter.tryAcquire("key:alice")</code>: bucket pehli baar bana (100 tokens), CAS se 99 bacha, <code>allowed(limit=100, remaining=99)</code>. Response headers set: <code>X-RateLimit-Limit: 100</code>, <code>X-RateLimit-Remaining: 99</code>. Aage.</li>
+    <li><b><code>ProxyController.proxy()</code></b>: requestId = naya UUID. <code>ProxyRequest</code> banta hai: method GET, pathAndQuery <code>/api/hello?name=a%20b</code> (raw), headers, body (khaali), clientIp, apiKey <code>alice</code>.</li>
+    <li><b><code>ProxyService.forward()</code></b>: <code>tried</code>, <code>denied</code> khaali sets, <code>attempts = 0</code>.</li>
+    <li><b><code>selectBackend</code></b> → <code>LoadBalancerManager.current()</code> = RoundRobin → <code>choose(ctx)</code> → <code>registry.eligible(ctx)</code> teeno backends deta hai (<code>isAvailable</code> sab ke liye true) → <code>floorMod(counter++, 3)</code> → maan lo backend-2 (8082).</li>
+    <li><b><code>buildBackendRequest</code></b>: URL = <code>http://localhost:8082</code> + <code>/api/hello?name=a%20b</code>, timeout 10s, hop-by-hop headers hataye, <code>X-Forwarded-For: 127.0.0.1</code> aur <code>X-Request-Id</code> joda.</li>
+    <li><b><code>circuitBreaker.tryAcquirePermission()</code></b>: CLOSED → true.</li>
+    <li><b><code>attempt()</code></b>: <code>activeConnections 0→1</code>, <code>httpClient.send(...)</code> blocking (virtual thread park hota hai).</li>
+    <li><b>Demo backend</b> jawab deta hai: 200 + JSON.</li>
+    <li><b><code>report(backend, failure=false)</code></b>: <code>circuitBreaker.recordSuccess()</code> (window mein ek success), <code>passiveHealth.recordSuccess()</code> (consecutiveFailures = 0). <code>finally</code>: <code>activeConnections 1→0</code>.</li>
+    <li><code>ProxyResponse(200, headers, body, "backend-2", attempts=1)</code> controller ko; controller <code>X-Request-Id</code>, <code>X-Backend-Id: backend-2</code>, <code>X-Gateway-Attempts: 1</code> jodke <code>ResponseEntity</code> deta hai.</li>
+    <li><b><code>MetricsFilter</code></b>: <code>finally</code> mein <code>recordRequest(200, latency)</code>: total+1, status 200 +1, histogram bucket +1, recent-rate slot +1.</li>
+    <li>Client ko 200.</li>
+  </ol>
+
+  <script type="text/plain" class="mm" data-cap="Fig 15.1: Happy path ka sequence">
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant MF as MetricsFilter
+    participant RF as RateLimitFilter
+    participant PC as ProxyController
+    participant PS as ProxyService
+    participant LB as RoundRobin LB
+    participant REG as BackendRegistry
+    participant CB as CircuitBreaker (backend-2)
+    participant B as Backend 8082
+    C->>MF: GET /api/hello (X-API-Key alice)
+    MF->>MF: start = nanoTime
+    MF->>RF: chain
+    RF->>RF: tryAcquire("key:alice") → 99 left
+    RF->>PC: allowed
+    PC->>PS: forward(ProxyRequest)
+    PS->>LB: choose(ctx)
+    LB->>REG: eligible(ctx)
+    REG-->>LB: [b1, b2, b3]
+    LB-->>PS: backend-2
+    PS->>CB: tryAcquirePermission() → true
+    PS->>B: HTTP GET (+X-Forwarded-For, X-Request-Id)
+    B-->>PS: 200 JSON
+    PS->>CB: recordSuccess()
+    PS-->>PC: ProxyResponse (attempts=1)
+    PC-->>MF: 200 + X-Backend-Id + X-Gateway-Attempts
+    MF->>MF: recordRequest(200, latency)
+    MF-->>C: 200
+  </script>
+
+  <h3>15.2 Variant A: rate limit cross hui</h3>
+  <p>Step 4 mein bucket khaali: <code>RateLimitFilter</code> seedha 429 bhejta hai, <code>Retry-After: 1</code> ke saath. <code>ProxyController</code>, <code>ProxyService</code>, LB, backend: <b>kuch nahi chala</b>. <code>MetricsFilter</code> ne phir bhi 429 ginti, kyunki wo bahar ki parat hai.</p>
+
+  <h3>15.3 Variant B: backend-2 mara hua hai (retry)</h3>
+  <script type="text/plain" class="mm" data-cap="Fig 15.2: Retry ek dusre backend pe">
+sequenceDiagram
+    autonumber
+    participant PS as ProxyService
+    participant LB as LB
+    participant B2 as backend-2 (dead)
+    participant B3 as backend-3
+    participant CB2 as breaker-2
+    participant PH as PassiveHealth
+    PS->>LB: choose(excluded = {})
+    LB-->>PS: backend-2
+    PS->>B2: send
+    B2--xPS: connection refused (IOException)
+    PS->>CB2: recordFailure()
+    PS->>PH: recordFailure(backend-2)  [streak 1]
+    Note over PS: GET idempotent, attempts 1 < 3<br/>sleep random 0..50ms
+    PS->>LB: choose(excluded = {backend-2})
+    LB-->>PS: backend-3
+    PS->>B3: send
+    B3-->>PS: 200
+    Note over PS: client ko 200, X-Gateway-Attempts: 2
+  </script>
+  <p>Client ko failure dikha hi nahi. Kuch requests ke baad: streak 3 → backend-2 <b>ejected 30s</b> (cap ke andar). Ek aur raasta: breaker ka failure rate &gt;= 50% → OPEN. Aur health checker 3 pings fail → UNHEALTHY. Teeno mein se kisi se bhi <code>isAvailable()</code> false ho jayega aur LB use skip karega.</p>
+
+  <h3>15.4 Variant C: sab backends dead</h3>
+  <p><code>registry.eligible(ctx)</code> khaali → LB <code>Optional.empty()</code> → <code>selectBackend</code> null → loop break → <code>last == null</code> → <code>ProxyException(503)</code> → <code>ProxyExceptionHandler</code> JSON: <code>{"status":503,"error":"No healthy backend available","requestId":"..."}</code>.</p>
+
+  <h3>15.5 Variant D: POST fail hua</h3>
+  <p>Backend ne 500 diya. <code>canRetry("POST", 1)</code> = false (idempotent nahi). Loop break, <code>last.response()</code> (backend ka 500) as-is client ko, <code>X-Gateway-Attempts: 1</code>. Breaker aur passive health ko failure phir bhi report hui.</p>
+
+  <h3>15.6 Aur parallel mein jo chal raha hota hai</h3>
+  <ul>
+    <li><b>health-checker thread</b> har 5s: 3 pings parallel, <code>state</code> update.</li>
+    <li><b>rate-limit-cleanup thread</b> har 60s: idle keys delete.</li>
+    <li>Operator kabhi bhi <code>PUT /admin/lb</code> kare to agli request nayi strategy se.</li>
+  </ul>
+</section>
+
+<section id="ch16" data-group="Practice">
+  <h2><span class="num">16</span> Tests: kya prove hota hai, kaun si file kya test karti hai</h2>
+  <p>Total <b>173 tests</b> (gateway 156, demo-backend 3, load-tester 14). Teen type ke tests:</p>
+  <table>
+    <tr><th>Type</th><th>Kya</th><th>Fayda</th></tr>
+    <tr><td><b>Unit</b></td><td>Ek class, Spring ke bina, nakli clock</td><td>Tez, deterministic, edge cases</td></tr>
+    <tr><td><b>Concurrency</b></td><td>100 threads ek saath (<code>CountDownLatch</code> se ek saath shuru)</td><td>Lost-update jaise bugs pakadte hain</td></tr>
+    <tr><td><b>Integration</b></td><td>Asli gateway random port pe + stub backends + asli HTTP</td><td>Filters, headers, timeouts sab asli</td></tr>
+  </table>
+  <table>
+    <tr><th>Test class</th><th>Kya prove karta hai</th></tr>
+    <tr><td><code>RoundRobinLoadBalancerTest</code></td><td>Order, barabar distribution (3000 → 1000 each), unhealthy skip, <b>counter overflow</b></td></tr>
+    <tr><td><code>WeightedRoundRobinLoadBalancerTest</code></td><td>Exact sequence A A B A C A A, weights ke hisaab se share</td></tr>
+    <tr><td><code>LeastConnectionsLoadBalancerTest</code></td><td>Minimum chuna jata hai, tie barabar</td></tr>
+    <tr><td><code>ConsistentHashLoadBalancerTest</code></td><td>Same key same backend, <b>node add pe sirf naye pe keys jaati hain</b> (~24%), failover aur recovery</td></tr>
+    <tr><td><code>TokenBucketRateLimiterTest</code></td><td>Burst, refill, partial refill yaad, capacity se upar nahi, cleanup</td></tr>
+    <tr><td><code>TokenBucketConcurrencyTest</code></td><td><b>100 threads x 1000: frozen time mein allowed == capacity exactly</b></td></tr>
+    <tr><td><code>SlidingWindowRateLimiterTest</code></td><td>Boundary burst roka, previous fade, Retry-After sahi, 100 threads exact limit</td></tr>
+    <tr><td><code>CircuitBreakerTest</code></td><td>Saare transitions, window sliding, <b>100 threads: exactly 3 probes</b></td></tr>
+    <tr><td><code>RetryPolicyTest</code></td><td>Idempotent only, backoff doubling aur cap, jitter bounds</td></tr>
+    <tr><td><code>HealthCheckerTest</code>, <code>PassiveHealthPolicyTest</code></td><td>K/M hysteresis, eject, probation, ejection cap</td></tr>
+    <tr><td><code>BackendRegistryTest</code></td><td>Validation, immutable snapshot, <b>200 concurrent adds kuch nahi khote</b></td></tr>
+    <tr><td><code>LatencyHistogramTest</code>, <code>MetricsRegistryTest</code></td><td>Percentiles bucket bounds, req/s window, <b>100 threads 100000 records</b></td></tr>
+    <tr><td><code>ProxyIntegrationTest</code></td><td>Routing alternate, method/path/query/body preserve, headers add</td></tr>
+    <tr><td><code>ProxyErrorMappingIntegrationTest</code>, <code>NoBackendIntegrationTest</code></td><td>502, 504, 503</td></tr>
+    <tr><td><code>RateLimitIntegrationTest</code>, <code>SlidingWindowIntegrationTest</code></td><td>429 + headers, rejected request backend tak nahi jaati</td></tr>
+    <tr><td><code>ActiveHealthIntegrationTest</code></td><td>Backend kill → survivor; sab kill → 503; wapas → traffic</td></tr>
+    <tr><td><code>RetryIntegrationTest</code>, <code>RetryOnDifferentBackendIntegrationTest</code></td><td>GET retry, POST nahi, different backend pe retry</td></tr>
+    <tr><td><code>CircuitBreakerIntegrationTest</code></td><td>Open → 503 fast (backend ko hit nahi) → probe → closed</td></tr>
+    <tr><td><code>AdminApiIntegrationTest</code>, <code>AdminIp*</code>, <code>AdminDisabled*</code></td><td>401/403/400, runtime switch, metrics</td></tr>
+    <tr><td><code>LoadTest*Test</code></td><td>Args parse, percentiles, runner 200/429/503/refused</td></tr>
+  </table>
+  <div class="box tip"><b>💡 StubBackend (test helper)</b>JDK ka built-in <code>HttpServer</code> jo ek nakli backend ban jata hai: <code>respondWithStatus(500)</code>, <code>delayResponsesBy(3000)</code>, <code>failNext(2)</code>, <code>hits()</code>. Koi extra library nahi.</div>
+  <div class="box warn"><b>⚠ Concurrency tests ki limit</b>Test sirf bug ki <i>maujoodgi</i> dikha sakta hai, absence nahi. Isliye design ka reasoning (immutable state, CAS, confinement) bhi zaroori hai. Dono dikhao.</div>
+</section>
+
+<section id="ch17" data-group="Practice">
+  <h2><span class="num">17</span> Hands-on labs: khud chalake samjho (Windows PowerShell)</h2>
+  <p>Pehle build karo: <code>.\mvnw.cmd clean verify</code> (173 tests chalenge), phir <code>.\scripts\run-local.ps1</code> (3 backends + gateway), band karne ke liye <code>.\scripts\stop-local.ps1</code>. Dhyan: pehle build ke baad jar ban jaate hain.</p>
+
+  <h3>Lab 1: Round robin dekho</h3>
+  <script type="text/plain" class="src" data-lang="powershell" data-cap="terminal">
+1..6 | % { curl.exe -s http://localhost:8080/api/hello; "" }
+  </script>
+  <p><b>Dekho:</b> port 8081, 8082, 8083, 8081... baari-baari. Headers dekhne ke liye <code>curl.exe -i</code> (<code>X-Backend-Id</code>).</p>
+
+  <h3>Lab 2: Rate limit 429</h3>
+  <script type="text/plain" class="src" data-lang="powershell" data-cap="terminal">
+1..150 | % { curl.exe -s -o NUL -w "%{http_code} " http://localhost:8080/api/hello }
+  </script>
+  <p><b>Dekho:</b> pehle ~100 baar 200 (burst), phir kuch 200 (refill) aur 429. Alag key try karo: <code>curl.exe -H "X-API-Key: bob" ...</code> to naya bucket.</p>
+
+  <h3>Lab 3: Backend kill karo (failover)</h3>
+  <script type="text/plain" class="src" data-lang="powershell" data-cap="terminal">
+.\scripts\stop-local.ps1 -Port 8082
+1..9 | % { curl.exe -s -o NUL -w "%{http_code} " http://localhost:8080/api/hello }
+Select-String -Path logs\gateway.log -Pattern "Ejecting|UNHEALTHY|Circuit"
+  </script>
+  <p><b>Dekho:</b> GET retry hota hai, to zyada tar 200 aate hain. Log mein "Ejecting backend-2" aur "UNHEALTHY". Wapas chalane par "HEALTHY again". (Tip: <code>$env:GATEWAY_HEALTH_ACTIVE_INTERVAL="1s"</code> pehle set karo, detection tez hoga.)</p>
+
+  <h3>Lab 4: Circuit breaker</h3>
+  <script type="text/plain" class="src" data-lang="powershell" data-cap="terminal">
+1..12 | % { curl.exe -s -o NUL -w "%{http_code} " "http://localhost:8080/api/fail?rate=1" }
+  </script>
+  <p><b>Dekho:</b> pehle 500s, phir turant 503 (circuit OPEN). Log: "Circuit backend-N OPEN". 10 sec baad HALF_OPEN probes.</p>
+
+  <h3>Lab 5: Admin API</h3>
+  <script type="text/plain" class="src" data-lang="powershell" data-cap="terminal">
+curl.exe -s http://localhost:8080/admin/backends                                       # 401 (key nahi)
+curl.exe -s -H "X-Admin-Key: dev-admin-key" http://localhost:8080/admin/metrics
+curl.exe -s -X PUT -H "X-Admin-Key: dev-admin-key" -H "Content-Type: application/json" -d '{\"algorithm\":\"CONSISTENT_HASH\"}' http://localhost:8080/admin/lb
+1..5 | % { curl.exe -s -H "X-API-Key: alice" http://localhost:8080/api/hello; "" }      # hamesha same backend
+  </script>
+
+  <h3>Lab 6: Load tester</h3>
+  <script type="text/plain" class="src" data-lang="powershell" data-cap="terminal">
+curl.exe -s -X PUT -H "X-Admin-Key: dev-admin-key" -H "Content-Type: application/json" -d '{\"capacity\":1000000,\"refillPerSecond\":1000000}' http://localhost:8080/admin/ratelimit
+java -jar load-tester\target\load-tester-0.0.1-SNAPSHOT.jar http://localhost:8080/api/hello 50 20s
+  </script>
+
+  <h3>Lab 7: Code se khelo (sabse zyada seekhoge)</h3>
+  <ol>
+    <li><code>application.yml</code> mein <code>token-bucket.capacity</code> ko 5 karo, restart, Lab 2 dohrao. Kya badla?</li>
+    <li><code>RoundRobinLoadBalancerTest</code> mein overflow test padho: <code>new RoundRobinLoadBalancer(registry, Integer.MAX_VALUE - 1)</code>. Constructor package-private kyun hai?</li>
+    <li><code>CircuitBreakerTest</code> mein <code>open-duration</code> ke test mein <code>time.advanceSeconds(9)</code> ko 10 karke dekho kya fail hota hai.</li>
+    <li><code>ProxyService.attempt</code> ke <code>finally</code> se <code>decrementAndGet</code> hata do aur <code>LeastConnectionsIntegrationTest</code> chalao. Test fail hona chahiye (counter 0 par nahi aayega). Wapas laga do.</li>
+    <li>Ek naya LB algorithm likho: <code>RandomLoadBalancer implements LoadBalancer</code>, enum mein <code>RANDOM</code> jodo, <code>GatewayConfig</code> mein register karo. Strategy pattern ka maza!</li>
+  </ol>
+</section>
+
+<section id="ch18" data-group="Practice">
+  <h2><span class="num">18</span> Debugging guide: kuch galat dikhe to kahan dekhein</h2>
+  <table>
+    <tr><th>Symptom</th><th>Sabse likely wajah</th><th>Kahan dekhein</th></tr>
+    <tr><td>Sab requests 429</td><td>Rate limit chhoti (default 100 burst/50 per sec)</td><td><code>GET /admin/config</code>; <code>RateLimitFilter</code></td></tr>
+    <tr><td>Sab requests 503 "No healthy backend"</td><td>Backends band, ya sab ejected/UNHEALTHY, ya sab circuits OPEN</td><td><code>GET /admin/backends</code> (health, ejected, circuit, available); gateway log</td></tr>
+    <tr><td>502 aata hai</td><td>Connection refused: backend chal nahi raha / galat port</td><td>URL in <code>application.yml</code>; <code>ProxyService.attempt</code> IOException branch</td></tr>
+    <tr><td>504</td><td>Backend slow, <code>request-timeout</code> (10s) cross</td><td>timeouts config; <code>/api/slow</code> se reproduce</td></tr>
+    <tr><td>Ek backend ko traffic nahi mil raha</td><td>Eject / circuit OPEN / UNHEALTHY, ya consistent-hash ka skewed key</td><td><code>/admin/backends</code>; log "Ejecting"</td></tr>
+    <tr><td>/admin 401</td><td>Header <code>X-Admin-Key</code> galat ya gayab</td><td><code>gateway.admin.api-key</code></td></tr>
+    <tr><td>/admin 403</td><td>Key empty (admin disabled) ya IP allow list</td><td><code>AdminKeyFilter</code>, <code>allowed-ips</code></td></tr>
+    <tr><td>3 demo backends 8081 pe lad rahe ("Port in use")</td><td>Port argument nahi mila / properties override</td><td><code>DemoBackendApplication</code>, <code>application.properties</code></td></tr>
+    <tr><td>Integration test kabhi-kabhi fail</td><td>Timing; ya port conflict</td><td>test mein sleep/timeout margins; random ports</td></tr>
+    <tr><td><code>mvn</code> not recognized</td><td>Maven installed nahi</td><td>Use <code>.\mvnw.cmd</code></td></tr>
+    <tr><td>Port 8080 busy</td><td>Pehle wala java process zinda</td><td><code>.\scripts\stop-local.ps1</code></td></tr>
+  </table>
+  <div class="box tip"><b>💡 Request trace karne ka tareeka</b>Response ka <code>X-Request-Id</code> copy karo, gateway log mein search karo. <code>X-Backend-Id</code> aur <code>X-Gateway-Attempts</code> batate hain kaun sa backend aur kitni baar try hua.</div>
+</section>
+
+<section id="ch19" data-group="Interview">
+  <h2><span class="num">19</span> Interview: pitch, top sawal, aur apni kahaniyan</h2>
+
+  <h3>19.1 30 second pitch (rat lo)</h3>
+  <div class="box info">"Maine Java 21 aur Spring Boot mein ek <b>reverse-proxy API gateway</b> from scratch banaya. Isme 4 load-balancing algorithms (round robin, weighted, least connections, consistent hashing), 2 lock-free rate limiters (token bucket aur sliding window), active aur passive health checks, ek custom circuit breaker, aur idempotent requests ke liye jitter ke saath retry hai. Sab in-memory hai, virtual threads pe chalta hai, aur sath mein metrics, secured admin API aur ek load tester bhi banaya. 173 tests hain, concurrency tests samet. Spring Cloud Gateway ya Resilience4j use nahi kiya, kyunki maqsad andar ka kaam samajhna tha."</div>
+
+  <h3>19.2 2 minute walk-through (diagram ke saath)</h3>
+  <ol class="steps">
+    <li>Request aati hai → <b>Metrics</b> filter timer start karta hai → <b>Rate limiter</b> key (API key/IP) ka token leta hai, nahi mila to 429.</li>
+    <li><b>ProxyService</b> LB se backend maangta hai. LB sirf <i>eligible</i> backends dekhta hai: healthy, ejected nahi, circuit non-open.</li>
+    <li>Breaker se permission, <b>HttpClient</b> se forward, timeout se 504, connection error se 502.</li>
+    <li>Failure pe breaker aur passive health ko batata hai; GET jaise idempotent calls pe random backoff ke baad <b>dusre backend</b> pe retry.</li>
+    <li>Background mein <b>health checker</b> pings; <b>admin API</b> runtime pe sab badal sakti hai.</li>
+  </ol>
+
+  <h3>19.3 Top sawal: ek line ka jawab</h3>
+  <table>
+    <tr><th>Sawal</th><th>Jawab</th></tr>
+    <tr><td>Virtual threads kyun?</td><td>Gateway I/O-bound hai. Blocking code simple rehta hai aur hazaron concurrent waits sasta. WebFlux ka reactive code samajhna/debug karna mushkil.</td></tr>
+    <tr><td>Thread-safety kaise?</td><td>Immutable snapshots + volatile, atomics/LongAdder counters, immutable state pe CAS, aur kuch jagah chhote documented synchronized.</td></tr>
+    <tr><td>Token bucket lock-free kaise?</td><td>State ek immutable record; <code>compareAndSet</code> loop; fail = retry.</td></tr>
+    <tr><td>Consistent hashing kyun?</td><td>Backend change pe sirf ~1/N keys hilti hain; virtual nodes se even spread.</td></tr>
+    <tr><td>Circuit breaker HALF_OPEN?</td><td>3 probes; sab pass to CLOSED, ek fail to OPEN; zyada probes se recovering backend pe flood.</td></tr>
+    <tr><td>Retry mein thundering herd?</td><td>Exponential backoff + full jitter, max 3 attempts, sirf idempotent.</td></tr>
+    <tr><td>Gateway SPOF?</td><td>Haan single instance. Multiple instances behind load balancer; shared state (rate limit) Redis + Lua mein.</td></tr>
+    <tr><td>Multiple gateways pe rate limit?</td><td>Abhi per-instance. Redis + atomic Lua script se shared.</td></tr>
+    <tr><td>Least connections race?</td><td>Counters AtomicInteger +1 pehle, -1 <code>finally</code> mein. Padhna thoda stale ho sakta hai, lock se bachna zyada important.</td></tr>
+    <tr><td>Time ko test kaise karte ho?</td><td><code>TimeSource</code> interface, test mein manual clock.</td></tr>
+    <tr><td>Kya missing hai?</td><td>Streaming bodies, retry budget, per-route breaker, persisted admin config, Prometheus, service discovery, TLS.</td></tr>
+  </table>
+
+  <h3>19.4 Apni bugs ki kahaniyan (ye sabse impress karti hain)</h3>
+  <table>
+    <tr><th>Bug</th><th>Kaise mila</th><th>Fix / seekh</th></tr>
+    <tr><td>Demo backends sab 8081 pe</td><td>Manual run mein</td><td><code>application.properties</code> default properties se upar hai. Property hata di.</td></tr>
+    <tr><td>Retry ke baad saare backends eject, poora 503</td><td>Manual flaky test (<code>/api/fail?rate=0.5</code>)</td><td><code>max-ejection-percent</code> cap. Ek partial outage ko total banne se roka.</td></tr>
+    <tr><td>stop script ka regex galat</td><td>Script chalayi</td><td>Quoting simplify, test kiya.</td></tr>
+    <tr><td>Retry ne purane tests ko "chhupa" diya</td><td>2 tests fail hue (GET retry hua)</td><td>Un tests ko POST kiya (POST retry nahi hota). Ye khud retry kaam karne ka saboot tha.</td></tr>
+  </table>
+
+  <h3>19.5 Resume bullet (apne asli numbers daalo)</h3>
+  <div class="box warn"><b>⚠ Numbers invent mat karna</b>Load tester chalao, README ki table bharo, phir bullet likho: "Built a reverse-proxy API gateway in Java 21 / Spring Boot with pluggable load balancing, lock-free rate limiting, active/passive health checks and a circuit breaker; load-tested to <b>[X] req/s at p99 [Y] ms</b>; deployed on AWS EC2." Interviewer pooch sakta hai ki kaise measure kiya: machine, duration, concurrency, warm-up batao.</div>
+</section>
+
+<section id="ch20" data-group="Interview">
+  <h2><span class="num">20</span> Self-quiz (click karke answer dekho)</h2>
+  <p>Pehle khud jawab socho, phir kholo. 80% sahi to interview-ready.</p>
+  <details><summary>1. count++ thread-safe kyun nahi?</summary>Read-modify-write 3 steps hain; do threads ek hi value padh ke dono wahi +1 likh sakte hain (lost update).</details>
+  <details><summary>2. volatile aur atomic mein fark?</summary>volatile sirf visibility/ordering deta hai, compound action atomic nahi. Atomic classes (CAS) read-modify-write ko atomic banati hain.</details>
+  <details><summary>3. BackendRegistry mein reads lock-free kaise?</summary>Immutable list ki volatile reference. Writers copy-modify-swap karte hain (synchronized).</details>
+  <details><summary>4. floorMod kyun?</summary>Counter overflow se negative ho sakta hai; <code>%</code> negative index deta; floorMod hamesha 0..n-1.</details>
+  <details><summary>5. Smooth WRR mein weights 5,1,1 ka sequence?</summary>A A B A C A A.</details>
+  <details><summary>6. Consistent hashing mein 3→4 backends pe lagbhag kitni keys hilti hain?</summary>~1/4 (25%), aur sirf naye backend pe jaati hain. Modulo mein ~75%.</details>
+  <details><summary>7. Virtual nodes kyun?</summary>Ring pe even spread aur backend hatne pe load sabme baantna.</details>
+  <details><summary>8. Token bucket mein reject pe CAS kyun nahi?</summary>State nahi badli; sasta aur contention nahi.</details>
+  <details><summary>9. Fixed window ki kya problem hai?</summary>Boundary pe 2x limit ka burst. Sliding window counter pichhle window ko weight dekar roke.</details>
+  <details><summary>10. Circuit breaker ke 3 states aur transitions?</summary>CLOSED→OPEN (failure rate, min calls), OPEN→HALF_OPEN (cooldown ke baad), HALF_OPEN→CLOSED (sab probes pass) ya →OPEN (koi fail).</details>
+  <details><summary>11. Breaker mein synchronized, token bucket mein CAS: kyun?</summary>Breaker ki state kai fields mein hai jo ek saath badalte hain; bucket ki state ek immutable object mein aa jaati hai.</details>
+  <details><summary>12. allowsTraffic vs tryAcquirePermission?</summary>Pehla lock-free peek (LB ke liye), doosra lock ke andar slot reserve karta hai.</details>
+  <details><summary>13. Retry sirf kin methods pe, aur kyun?</summary>GET/HEAD/PUT/DELETE (idempotent). POST duplicate effect de sakta hai.</details>
+  <details><summary>14. Jitter ka maqsad?</summary>Synchronized retry waves (thundering herd) todna.</details>
+  <details><summary>15. Active vs passive health?</summary>Pings vs real traffic dekhna. Active recovery pakadta hai, passive turant react karta hai.</details>
+  <details><summary>16. Max-ejection-percent kyun?</summary>Kharab backends ko eject karte karte poora fleet nikal dena (total outage) rokna.</details>
+  <details><summary>17. isEjected mein <code>now - until &lt; 0</code> kyun?</summary>nanoTime wrap-around safe comparison.</details>
+  <details><summary>18. MetricsFilter ko RateLimitFilter se pehle kyun?</summary>Taaki 429 bhi gine jaayein (outer layer).</details>
+  <details><summary>19. Histogram vs ring buffer?</summary>Histogram: lock-free, fixed memory, bucket upper-bound approximation. Ring: exact par lock + sort + sirf recent.</details>
+  <details><summary>20. Admin key compare ke liye isEqual kyun?</summary>Constant-time, timing attack se bachne ke liye.</details>
+  <details><summary>21. Empty admin key ka matlab?</summary>Admin disabled (403), fail closed.</details>
+  <details><summary>22. Filter vs interceptor vs controller mein rate limit?</summary>Filter: sabse pehle, rejected request pe kam kharcha.</details>
+  <details><summary>23. 502, 503, 504?</summary>Backend unreachable/bad, koi backend nahi, backend timeout.</details>
+  <details><summary>24. @ConfigurationProperties + record ke fayde?</summary>Immutable, typed, fail-fast, constructor binding, env override.</details>
+  <details><summary>25. Single point of failure ka hal?</summary>Multiple gateway instances behind LB; rate limits Redis + Lua se shared.</details>
+</section>
+
+<section id="ch21" data-group="Interview">
+  <h2><span class="num">21</span> Glossary (shabdkosh)</h2>
+  <table>
+    <tr><th>Term</th><th>Matlab</th></tr>
+    <tr><td>Reverse proxy</td><td>Servers ke aage baitha server jo clients ki requests aage bhejta hai.</td></tr>
+    <tr><td>API Gateway</td><td>Reverse proxy + rate limit, auth, metrics, retries jaise common kaam.</td></tr>
+    <tr><td>Backend / upstream</td><td>Wo asli server jahan gateway request bhejta hai.</td></tr>
+    <tr><td>Idempotent</td><td>Dobara karne se result same (GET, PUT, DELETE).</td></tr>
+    <tr><td>Hop-by-hop header</td><td>Sirf ek connection ke liye header, aage nahi bhejna.</td></tr>
+    <tr><td>Bean</td><td>Spring ka manage kiya hua object.</td></tr>
+    <tr><td>DI (Dependency Injection)</td><td>Jo object chahiye wo Spring bana ke constructor mein de deta hai.</td></tr>
+    <tr><td>Filter</td><td>Controller se pehle chalne wala code jo request rok sakta hai.</td></tr>
+    <tr><td>Virtual thread</td><td>JVM ka halka thread, I/O wait pe sasta.</td></tr>
+    <tr><td>CAS</td><td>Compare-And-Swap, lock-free update primitive.</td></tr>
+    <tr><td>Immutable</td><td>Bana ke badal nahi sakte.</td></tr>
+    <tr><td>Race condition</td><td>Threads ke time par nirbhar galat result.</td></tr>
+    <tr><td>Lock-free</td><td>Koi thread kisi dusre ko wait nahi karata (CAS retry).</td></tr>
+    <tr><td>Burst</td><td>Kam samay mein ek saath bahut requests.</td></tr>
+    <tr><td>Hysteresis</td><td>Up/down ka threshold alag, taaki flapping na ho.</td></tr>
+    <tr><td>Flapping</td><td>Baar-baar up-down hona.</td></tr>
+    <tr><td>Ejection</td><td>Backend ko kuch der ke liye rotation se bahar karna.</td></tr>
+    <tr><td>Probe</td><td>HALF_OPEN mein test request.</td></tr>
+    <tr><td>Backoff</td><td>Retry se pehle badhta hua wait.</td></tr>
+    <tr><td>Jitter</td><td>Wait mein randomness.</td></tr>
+    <tr><td>Thundering herd</td><td>Bahut clients ek saath retry karke server girate hain.</td></tr>
+    <tr><td>p50/p95/p99</td><td>50/95/99% requests itne ya kam time mein.</td></tr>
+    <tr><td>Fail closed / open</td><td>Doubt mein band (safe) / khula.</td></tr>
+    <tr><td>Thread confinement</td><td>Data sirf ek thread chhuye, lock nahi chahiye.</td></tr>
+    <tr><td>DTO</td><td>Data Transfer Object: bahar ke liye alag simple shape.</td></tr>
+    <tr><td>Coordinated omission</td><td>Closed-loop tester ka server stall pe kam requests bhejna, tail latency chhoti dikhna.</td></tr>
+  </table>
+
+  <h3>Final revision checklist</h3>
+  <ul>
+    <li>☐ Chapter 4 ka graph bina dekhe draw kar sakta hoon.</li>
+    <li>☐ Ek request ka rasta (filters → proxy → LB → breaker → backend) bol sakta hoon.</li>
+    <li>☐ Token bucket aur circuit breaker ka code samjha ke bata sakta hoon.</li>
+    <li>☐ Race condition, CAS, volatile, immutable ka fark bata sakta hoon.</li>
+    <li>☐ Apni 2 bugs ki kahani ready hai.</li>
+    <li>☐ "Kya missing hai?" ka sawal ready hai.</li>
+    <li>☐ Benchmark numbers khud measure kiye hain.</li>
+  </ul>
+  <div class="box tip"><b>🎯 Last advice</b>Sab kuch yaad karne ki koshish mat karo. Chapter 4 (graph), 9 (circuit breaker), 10 (token bucket), aur 3 (concurrency) pakad lo. Baaki sab inhi se nikalte hain. All the best!</div>
+</section>
+
+</main>
+
+<script src="docs/assets/mermaid.min.js"></script>
+<div id="lightbox"><div class="inner" id="lbInner"></div></div>
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- 1. code blocks ---------- */
+  var JAVA_KW = "public|private|protected|static|final|class|record|interface|enum|return|new|if|else|for|while|try|catch|finally|throw|throws|switch|case|break|continue|void|int|long|double|boolean|byte|this|null|true|false|import|package|extends|implements|synchronized|volatile|var|instanceof|default";
+  function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function highlight(code, lang){
+    var t = esc(code);
+    var re;
+    if(lang === "java"){
+      re = new RegExp("(\\/\\/.*$|\\/\\*[\\s\\S]*?\\*\\/)|(\"(?:[^\"\\\\\\n]|\\\\.)*\")|(@[A-Za-z]+)|\\b(" + JAVA_KW + ")\\b|\\b(\\d+(?:\\.\\d+)?)\\b","gm");
+      return t.replace(re,function(m,c,s,a,k,n){
+        if(c) return '<span style="color:#7fb88a">'+c+'</span>';
+        if(s) return '<span style="color:#f6c177">'+s+'</span>';
+        if(a) return '<span style="color:#c4a7e7">'+a+'</span>';
+        if(k) return '<span style="color:#7aa2f7">'+k+'</span>';
+        if(n) return '<span style="color:#f7768e">'+n+'</span>';
+        return m;
+      });
+    }
+    if(lang === "yaml" || lang === "powershell"){
+      re = /(#.*$)/gm;
+      return t.replace(re,'<span style="color:#7fb88a">$1</span>');
+    }
+    return t;
+  }
+  document.querySelectorAll("script.src").forEach(function(sc){
+    var code = sc.textContent.replace(/^\n+|\s+$/g,"");
+    // remove common indentation (blocks are indented inside the HTML)
+    var lines = code.split("\n"), min = 1e9;
+    lines.forEach(function(l){ if(l.trim()){ var m = l.match(/^ */)[0].length; if(m<min) min=m; }});
+    if(min>0 && min<1e9) code = lines.map(function(l){ return l.slice(min); }).join("\n");
+    var wrap = document.createElement("div"); wrap.className = "codewrap";
+    var cap = sc.getAttribute("data-cap");
+    if(cap){ var c = document.createElement("div"); c.className="cap"; c.textContent = cap; wrap.appendChild(c); }
+    var pre = document.createElement("pre"), cd = document.createElement("code");
+    cd.innerHTML = highlight(code, sc.getAttribute("data-lang")||"text");
+    pre.appendChild(cd);
+    var b = document.createElement("button"); b.className="copy"; b.textContent="copy";
+    b.onclick = function(){
+      (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function(){ b.textContent="copied ✓"; setTimeout(function(){b.textContent="copy";},1200); }, function(){ b.textContent="select + Ctrl+C"; });
+    };
+    pre.appendChild(b); wrap.appendChild(pre);
+    sc.parentNode.replaceChild(wrap, sc);
+  });
+
+  /* ---------- 2. diagrams ---------- */
+  var diagrams = [];
+  document.querySelectorAll("script.mm").forEach(function(sc){
+    var src = sc.textContent.replace(/^\n+|\s+$/g,"");
+    var lines = src.split("\n"), min = 1e9;
+    lines.forEach(function(l){ if(l.trim()){ var m = l.match(/^ */)[0].length; if(m<min) min=m; }});
+    if(min>0 && min<1e9) src = lines.map(function(l){ return l.slice(min); }).join("\n");
+    var box = document.createElement("div"); box.className = "diagram"; box.title = "click to enlarge";
+    var holder = document.createElement("div"); holder.className = "mermaid";
+    box.appendChild(holder);
+    var cap = sc.getAttribute("data-cap");
+    var frag = document.createDocumentFragment(); frag.appendChild(box);
+    if(cap){ var d = document.createElement("div"); d.className="dcap"; d.textContent = cap + "  (click karo = bada dekho, Esc = band)"; frag.appendChild(d); }
+    sc.parentNode.replaceChild(frag, sc);
+    diagrams.push({holder:holder, src:src, box:box});
+  });
+  function renderDiagrams(){
+    if(typeof mermaid === "undefined"){
+      diagrams.forEach(function(d){ d.holder.innerHTML = '<pre style="text-align:left">'+esc(d.src)+'</pre><div class="small">(diagram library docs/assets/mermaid.min.js nahi mili, ye diagram ka raw text hai)</div>'; });
+      return;
+    }
+    var dark = document.body.classList.contains("dark");
+    try{
+      mermaid.initialize({startOnLoad:false, securityLevel:"loose", theme: dark ? "dark" : "default",
+        flowchart:{htmlLabels:true, useMaxWidth:true, curve:"basis"}, sequence:{useMaxWidth:true}, fontFamily:"Segoe UI, Arial, sans-serif"});
+    }catch(e){}
+    diagrams.forEach(function(d){
+      d.holder.removeAttribute("data-processed");
+      d.holder.textContent = d.src;
+    });
+    mermaid.run({nodes: diagrams.map(function(d){return d.holder;}), suppressErrors:true}).catch(function(e){ console.error(e); });
+  }
+  document.addEventListener("click", function(ev){
+    var box = ev.target.closest(".diagram");
+    if(!box) return;
+    var svg = box.querySelector("svg");
+    if(!svg) return;
+    var lb = document.getElementById("lightbox"), inner = document.getElementById("lbInner");
+    inner.innerHTML = ""; var c = svg.cloneNode(true); c.removeAttribute("style"); c.style.width="100%"; c.style.height="auto"; inner.appendChild(c);
+    lb.style.display = "block";
+  });
+  document.getElementById("lightbox").addEventListener("click", function(){ this.style.display = "none"; });
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape") document.getElementById("lightbox").style.display="none"; });
+
+  /* ---------- 3. dark mode ---------- */
+  window.toggleDark = function(){
+    document.body.classList.toggle("dark");
+    try{ localStorage.setItem("mag-dark", document.body.classList.contains("dark") ? "1":"0"); }catch(e){}
+    renderDiagrams();
+  };
+  try{ if(localStorage.getItem("mag-dark")==="1") document.body.classList.add("dark"); }catch(e){}
+
+  /* ---------- 4. TOC + read tracking ---------- */
+  var sections = Array.prototype.slice.call(document.querySelectorAll("main section[id]"));
+  var tocLinks = document.getElementById("tocLinks");
+  var readState = {};
+  try{ readState = JSON.parse(localStorage.getItem("mag-read")||"{}"); }catch(e){}
+  var lastGroup = null, items = [];
+  sections.forEach(function(sec){
+    var g = sec.getAttribute("data-group") || "";
+    if(g !== lastGroup){ var gh = document.createElement("div"); gh.className="grp"; gh.textContent = g; tocLinks.appendChild(gh); lastGroup = g; items.push({el:gh, grp:true}); }
+    var h2 = sec.querySelector("h2");
+    var a = document.createElement("a"); a.href = "#"+sec.id; a.textContent = h2.textContent.replace(/\s+/g," ").trim();
+    a.setAttribute("data-sec", sec.id);
+    tocLinks.appendChild(a);
+    var subs = [];
+    sec.querySelectorAll("h3").forEach(function(h3, i){
+      if(!h3.id) h3.id = sec.id + "-h" + i;
+      var s = document.createElement("a"); s.href = "#"+h3.id; s.className = "sub"; s.textContent = h3.textContent; s.style.display = "none"; s.setAttribute("data-parent", sec.id);
+      tocLinks.appendChild(s); subs.push(s);
+    });
+    items.push({el:a, sec:sec, text:(sec.textContent||"").toLowerCase(), subs:subs});
+    // read checkbox
+    var r = document.createElement("div"); r.className = "read";
+    var lab = document.createElement("label"); var cb = document.createElement("input"); cb.type="checkbox"; cb.checked = !!readState[sec.id];
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(" ✔ Padh liya (is chapter ko done mark karo)"));
+    r.appendChild(lab); sec.appendChild(r);
+    function mark(){ a.textContent = (cb.checked ? "✔ " : "") + h2.textContent.replace(/\s+/g," ").trim(); }
+    mark();
+    cb.onchange = function(){ readState[sec.id] = cb.checked; try{ localStorage.setItem("mag-read", JSON.stringify(readState)); }catch(e){} mark(); };
+  });
+  document.getElementById("tocSearch").addEventListener("input", function(){
+    var q = this.value.trim().toLowerCase();
+    items.forEach(function(it){
+      if(it.grp){ it.el.style.display = q ? "none" : ""; return; }
+      var hit = !q || it.text.indexOf(q) !== -1;
+      it.el.style.display = hit ? "" : "none";
+    });
+  });
+
+  /* ---------- 5. scroll: progress + active section ---------- */
+  var bar = document.getElementById("progress");
+  function onScroll(){
+    var h = document.documentElement;
+    var pct = (h.scrollTop) / Math.max(1, (h.scrollHeight - h.clientHeight)) * 100;
+    bar.style.width = pct + "%";
+    var current = null;
+    for(var i=0;i<sections.length;i++){ var r = sections[i].getBoundingClientRect(); if(r.top < 140) current = sections[i].id; }
+    document.querySelectorAll("#tocLinks a").forEach(function(a){
+      if(a.classList.contains("sub")){ a.style.display = (a.getAttribute("data-parent")===current && !document.getElementById("tocSearch").value) ? "" : "none"; }
+      else a.classList.toggle("active", a.getAttribute("data-sec")===current);
+    });
+  }
+  window.addEventListener("scroll", onScroll, {passive:true});
+  onScroll();
+
+  renderDiagrams();
+})();
+</script>
+</body>
+</html>
+

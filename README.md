@@ -58,6 +58,7 @@ flowchart LR
 
 More diagrams (HLD, class diagrams per package, state machines, request flow) are in [docs/design.md](docs/design.md).
 For a one-page explanation (HLD, LLD, flows, thread map, what is left) start with [docs/architecture-overview.md](docs/architecture-overview.md).
+**Beginner study guide (double-click to open in the browser, works offline):** [study-guide.html](study-guide.html). It needs the `docs/assets/` folder next to it.
 
 ### One request, step by step
 
